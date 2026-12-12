@@ -1,0 +1,6 @@
+{
+  "name": "Veldwerk — Custom FPV Drones, Li-Ion Packs & DIY Electronics",
+  "description": "Precision-built FPV drones, custom spot-welded Li-Ion battery packs, and curated DIY electronics from our Dutch workshop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
