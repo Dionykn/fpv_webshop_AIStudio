@@ -2,8 +2,31 @@ import React, { useEffect, useState } from 'react';
 import { ShoppingBag, Menu, X, Sun, Moon, Pencil, Check, RotateCcw } from 'lucide-react';
 import { dictionaries } from './i18n';
 import { catalogProducts } from './data/catalog';
+import {
+  DEFAULT_AVAILABILITY_STATUSES,
+  DEFAULT_CATEGORIES,
+  formatUnifiedProductStatus,
+  mergeWithBuiltInCategories,
+  mergeWithBuiltInStatuses,
+  resolveProductCondition,
+  resolveProductListingType,
+  slugifyTaxonomyId,
+} from './data/taxonomy';
 import { defaultSiteContext } from './data/siteContext';
-import { AppRoute, CartItem, Locale, Product } from './types';
+import {
+  AppRoute,
+  AvailabilityStatusOption,
+  CartItem,
+  CategoryOption,
+  Locale,
+  Product,
+  ProductCondition,
+  ProductListingType,
+  ShopPreset,
+  ShopSortOption,
+  StatusTone,
+  SubcategoryOption,
+} from './types';
 import {
   EditModeProvider,
   applyDictionaryOverrides,
@@ -36,6 +59,50 @@ function resolveRoute(pathname: string): AppRoute {
   return VALID_ROUTES.includes(clean as AppRoute) ? (clean as AppRoute) : '/';
 }
 
+const VALID_SORT_OPTIONS: readonly ShopSortOption[] = [
+  'featured',
+  'popular',
+  'newest',
+  'price_asc',
+  'price_desc',
+];
+
+function parseShopPresetFromSearch(search: string): ShopPreset {
+  const params = new URLSearchParams(search);
+  const sortRaw = params.get('sort') as ShopSortOption | null;
+  const typeRaw = params.get('type') as ProductListingType | null;
+  const condRaw = params.get('condition') as ProductCondition | null;
+  const catRaw = params.get('category');
+
+  return {
+    sortBy: sortRaw && VALID_SORT_OPTIONS.includes(sortRaw) ? sortRaw : 'featured',
+    listingType:
+      typeRaw === 'retail' || typeRaw === 'resale' || typeRaw === 'custom' ? typeRaw : 'all',
+    condition:
+      condRaw === 'new' || condRaw === 'opened' || condRaw === 'used' ? condRaw : 'all',
+    category: catRaw || 'all',
+  };
+}
+
+function buildShopUrl(preset?: ShopPreset): string {
+  if (!preset) return '/shop';
+  const params = new URLSearchParams();
+  if (preset.listingType && preset.listingType !== 'all') {
+    params.set('type', preset.listingType);
+  }
+  if (preset.condition && preset.condition !== 'all') {
+    params.set('condition', preset.condition);
+  }
+  if (preset.sortBy && preset.sortBy !== 'featured') {
+    params.set('sort', preset.sortBy);
+  }
+  if (preset.category && preset.category !== 'all') {
+    params.set('category', preset.category);
+  }
+  const qs = params.toString();
+  return qs ? `/shop?${qs}` : '/shop';
+}
+
 export default function App() {
   const [locale, setLocale] = useState<Locale>(() => {
     if (typeof window !== 'undefined') {
@@ -66,6 +133,7 @@ function AppContent({
     saveStatus,
     overrides,
     overrideCount,
+    clearProductTextOverride,
     resetAllEdits,
   } = useEditMode();
 
@@ -74,6 +142,13 @@ function AppContent({
       return resolveRoute(window.location.pathname);
     }
     return '/';
+  });
+
+  const [shopPreset, setShopPreset] = useState<ShopPreset>(() => {
+    if (typeof window !== 'undefined' && resolveRoute(window.location.pathname) === '/shop') {
+      return { ...parseShopPresetFromSearch(window.location.search), nonce: 1 };
+    }
+    return { listingType: 'all', condition: 'all', sortBy: 'featured', category: 'all', nonce: 1 };
   });
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -97,6 +172,40 @@ function AppContent({
     return [];
   });
 
+  const [categories, setCategories] = useState<CategoryOption[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.localStorage.getItem('fpv_webshop_categories');
+        const taxonomyVersion = window.localStorage.getItem('fpv_webshop_taxonomy_version');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (taxonomyVersion === '1' && Array.isArray(parsed) && parsed.length > 0) {
+            return parsed as CategoryOption[];
+          }
+          const merged = mergeWithBuiltInCategories(parsed);
+          window.localStorage.setItem('fpv_webshop_taxonomy_version', '1');
+          return merged;
+        }
+        window.localStorage.setItem('fpv_webshop_taxonomy_version', '1');
+      } catch {
+        return structuredClone(DEFAULT_CATEGORIES);
+      }
+    }
+    return structuredClone(DEFAULT_CATEGORIES);
+  });
+
+  const [availabilityStatuses, setAvailabilityStatuses] = useState<AvailabilityStatusOption[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.localStorage.getItem('fpv_webshop_statuses');
+        if (saved) return mergeWithBuiltInStatuses(JSON.parse(saved));
+      } catch {
+        return structuredClone(DEFAULT_AVAILABILITY_STATUSES);
+      }
+    }
+    return structuredClone(DEFAULT_AVAILABILITY_STATUSES);
+  });
+
   const [products, setProducts] = useState<Product[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -105,26 +214,41 @@ function AppContent({
         if (saved) {
           const parsed = JSON.parse(saved) as Product[];
           if (Array.isArray(parsed)) {
-            if (catalogVersion === '2') {
+            if (catalogVersion === '9') {
               return parsed;
             }
             const defaultById = new Map(catalogProducts.map((p) => [p.id, p]));
-            const migrated = parsed.map((p) => {
+            const migrated = parsed
+              .filter((p) => p.id !== 'vw-frm-twiglet')
+              .map((p) => {
               const def = defaultById.get(p.id);
-              if (def?.configuratorMeta && !p.configuratorMeta) {
-                return { ...p, configuratorMeta: def.configuratorMeta };
-              }
-              return p;
+              const nextMeta = def?.configuratorMeta && !p.configuratorMeta ? def.configuratorMeta : p.configuratorMeta;
+              const nextSubcategory = p.subcategory ?? def?.subcategory;
+              const nextCondition = p.condition ?? def?.condition ?? resolveProductCondition(p);
+              const nextListingType = p.listingType ?? def?.listingType ?? resolveProductListingType(p);
+              const nextPopular = p.isPopular ?? def?.isPopular;
+              const nextNewArrival = p.isNewArrival ?? def?.isNewArrival;
+              const nextAddedAt = p.addedAt ?? def?.addedAt;
+              return {
+                ...p,
+                condition: nextCondition,
+                listingType: nextListingType,
+                ...(nextMeta ? { configuratorMeta: nextMeta } : {}),
+                ...(nextSubcategory ? { subcategory: nextSubcategory } : {}),
+                ...(nextPopular !== undefined ? { isPopular: nextPopular } : {}),
+                ...(nextNewArrival !== undefined ? { isNewArrival: nextNewArrival } : {}),
+                ...(nextAddedAt !== undefined ? { addedAt: nextAddedAt } : {}),
+              };
             });
             const existingIds = new Set(migrated.map((p) => p.id));
             const additions = catalogProducts.filter((p) => !existingIds.has(p.id));
             const merged = [...migrated, ...additions];
-            window.localStorage.setItem('fpv_webshop_catalog_version', '2');
+            window.localStorage.setItem('fpv_webshop_catalog_version', '9');
             window.localStorage.setItem('fpv_webshop_products', JSON.stringify(merged));
             return merged;
           }
         }
-        window.localStorage.setItem('fpv_webshop_catalog_version', '2');
+        window.localStorage.setItem('fpv_webshop_catalog_version', '9');
       } catch {
         return catalogProducts;
       }
@@ -150,7 +274,11 @@ function AppContent({
 
   useEffect(() => {
     const onPopState = () => {
-      setRoute(resolveRoute(window.location.pathname));
+      const nextRoute = resolveRoute(window.location.pathname);
+      setRoute(nextRoute);
+      if (nextRoute === '/shop') {
+        setShopPreset({ ...parseShopPresetFromSearch(window.location.search), nonce: Date.now() });
+      }
       setMobileMenuOpen(false);
     };
     window.addEventListener('popstate', onPopState);
@@ -196,10 +324,44 @@ function AppContent({
     }
   }, [products]);
 
-  const navigate = (nextRoute: AppRoute) => {
-    if (nextRoute !== route) {
-      window.history.pushState({}, '', nextRoute);
-      setRoute(nextRoute);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('fpv_webshop_categories', JSON.stringify(categories));
+    } catch {
+      // Ignore storage write errors in restricted iframe contexts
+    }
+  }, [categories]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('fpv_webshop_statuses', JSON.stringify(availabilityStatuses));
+    } catch {
+      // Ignore storage write errors in restricted iframe contexts
+    }
+  }, [availabilityStatuses]);
+
+  const navigate = (nextRoute: AppRoute, options?: { shopPreset?: ShopPreset }) => {
+    if (nextRoute === '/shop') {
+      const preset = options?.shopPreset;
+      const normalizedPreset: ShopPreset = {
+        listingType: preset?.listingType ?? 'all',
+        condition: preset?.condition ?? 'all',
+        sortBy: preset?.sortBy ?? 'featured',
+        category: preset?.category ?? 'all',
+        nonce: Date.now(),
+      };
+      setShopPreset(normalizedPreset);
+      const nextUrl = buildShopUrl(preset);
+      const currentFullUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentFullUrl) {
+        window.history.pushState({}, '', nextUrl);
+      }
+      setRoute('/shop');
+    } else {
+      if (nextRoute !== route || window.location.search) {
+        window.history.pushState({}, '', nextRoute);
+        setRoute(nextRoute);
+      }
     }
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -224,11 +386,15 @@ function AppContent({
   const handleQuickAddProduct = (product: Product) => {
     const defaultVariant = product.variants[0];
     const finalPrice = product.price + (defaultVariant?.priceDelta ?? 0);
+    const cond = resolveProductCondition(product);
+    const lType = resolveProductListingType(product);
+    const tagPrefix = formatUnifiedProductStatus(lType, cond, t.catalog);
+    const baseSub = defaultVariant ? defaultVariant.label[locale] : product.shortSpec[locale];
     handleAddToCart({
       cartItemId: `${product.id}-${defaultVariant?.id ?? 'default'}`,
       kind: 'catalog',
       title: product.name[locale],
-      subtitle: defaultVariant ? defaultVariant.label[locale] : product.shortSpec[locale],
+      subtitle: `${tagPrefix} — ${baseSub}`,
       unitPrice: finalPrice,
       quantity: 1,
       image: product.image,
@@ -252,26 +418,194 @@ function AppContent({
   };
 
   const handleSaveProduct = (savedProduct: Product, isNew: boolean) => {
+    clearProductTextOverride(savedProduct.id);
+    const enriched: Product = isNew
+      ? {
+          ...savedProduct,
+          addedAt: savedProduct.addedAt ?? Date.now(),
+          isNewArrival: savedProduct.isNewArrival ?? true,
+        }
+      : savedProduct;
     setProducts((prev) => {
       if (isNew) {
-        return [savedProduct, ...prev];
+        return [enriched, ...prev];
       }
-      return prev.map((p) => (p.id === savedProduct.id ? savedProduct : p));
+      return prev.map((p) => (p.id === enriched.id ? enriched : p));
     });
   };
 
   const handleDeleteProduct = (productId: string) => {
+    clearProductTextOverride(productId);
     setProducts((prev) => prev.filter((p) => p.id !== productId));
     setSelectedProduct((curr) => (curr?.id === productId ? null : curr));
   };
 
+  const handleRemoveDroneConfiguratorPart = (productId: string) => {
+    const target = products.find((p) => p.id === productId);
+    if (!target) return;
+    if (target.category === 'drone_parts') {
+      handleDeleteProduct(productId);
+    } else {
+      // Preserve general shop products (e.g. DIY Electronics) by only detaching their configurator role
+      const updated: Product = { ...target };
+      delete updated.configuratorMeta;
+      handleSaveProduct(updated, false);
+    }
+  };
+
   const handleResetDefaultProducts = () => {
     try {
-      window.localStorage.setItem('fpv_webshop_catalog_version', '2');
+      window.localStorage.setItem('fpv_webshop_catalog_version', '9');
     } catch {
       // Ignore storage write errors in restricted iframe contexts
     }
     setProducts(catalogProducts);
+  };
+
+  const handleAddCategory = (labelEn: string, labelNl: string): CategoryOption => {
+    const en = labelEn.trim() || labelNl.trim();
+    const nl = labelNl.trim() || en;
+    const newId = slugifyTaxonomyId(en, categories.map((c) => c.id), 'cat');
+    const created: CategoryOption = {
+      id: newId,
+      label: { en, nl },
+      subcategories: [],
+      builtIn: false,
+    };
+    setCategories((prev) => [...prev, created]);
+    return created;
+  };
+
+  const handleAddSubcategory = (
+    categoryId: string,
+    labelEn: string,
+    labelNl: string
+  ): SubcategoryOption | null => {
+    const en = labelEn.trim() || labelNl.trim();
+    const nl = labelNl.trim() || en;
+    if (!en) return null;
+    const target = categories.find((c) => c.id === categoryId);
+    if (!target) return null;
+    const newId = slugifyTaxonomyId(en, target.subcategories.map((s) => s.id), 'sub');
+    const created: SubcategoryOption = {
+      id: newId,
+      label: { en, nl },
+      builtIn: false,
+    };
+    setCategories((prev) =>
+      prev.map((cat) =>
+        cat.id === categoryId
+          ? { ...cat, subcategories: [...cat.subcategories, created] }
+          : cat
+      )
+    );
+    return created;
+  };
+
+  const handleUpdateCategory = (
+    categoryId: string,
+    labelEn: string,
+    labelNl: string
+  ) => {
+    const en = labelEn.trim() || labelNl.trim();
+    const nl = labelNl.trim() || en;
+    if (!en) return;
+    setCategories((prev) =>
+      prev.map((cat) =>
+        cat.id === categoryId ? { ...cat, label: { en, nl } } : cat
+      )
+    );
+  };
+
+  const handleUpdateSubcategory = (
+    categoryId: string,
+    subcategoryId: string,
+    labelEn: string,
+    labelNl: string
+  ) => {
+    const en = labelEn.trim() || labelNl.trim();
+    const nl = labelNl.trim() || en;
+    if (!en) return;
+    setCategories((prev) =>
+      prev.map((cat) =>
+        cat.id === categoryId
+          ? {
+              ...cat,
+              subcategories: cat.subcategories.map((sub) =>
+                sub.id === subcategoryId ? { ...sub, label: { en, nl } } : sub
+              ),
+            }
+          : cat
+      )
+    );
+  };
+
+  const handleDeleteCategory = (categoryId: string) => {
+    if (categories.length <= 1) return;
+    const remaining = categories.filter((c) => c.id !== categoryId);
+    if (remaining.length === categories.length || remaining.length === 0) return;
+    const fallbackCategoryId = remaining[0].id;
+    setCategories(remaining);
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.category === categoryId
+          ? { ...p, category: fallbackCategoryId, subcategory: undefined }
+          : p
+      )
+    );
+  };
+
+  const handleDeleteSubcategory = (categoryId: string, subcategoryId: string) => {
+    setCategories((prev) =>
+      prev.map((c) =>
+        c.id === categoryId
+          ? { ...c, subcategories: c.subcategories.filter((s) => s.id !== subcategoryId) }
+          : c
+      )
+    );
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.category === categoryId && p.subcategory === subcategoryId
+          ? { ...p, subcategory: undefined }
+          : p
+      )
+    );
+  };
+
+  const handleResetDefaultCategories = () => {
+    try {
+      window.localStorage.setItem('fpv_webshop_taxonomy_version', '1');
+    } catch {
+      // Ignore storage write errors in restricted iframe contexts
+    }
+    setCategories(structuredClone(DEFAULT_CATEGORIES));
+  };
+
+  const handleAddStatus = (
+    labelEn: string,
+    labelNl: string,
+    tone: StatusTone
+  ): AvailabilityStatusOption => {
+    const en = labelEn.trim() || labelNl.trim();
+    const nl = labelNl.trim() || en;
+    const newId = slugifyTaxonomyId(en, availabilityStatuses.map((s) => s.id), 'status');
+    const created: AvailabilityStatusOption = {
+      id: newId,
+      label: { en, nl },
+      tone,
+      builtIn: false,
+    };
+    setAvailabilityStatuses((prev) => [...prev, created]);
+    return created;
+  };
+
+  const handleDeleteStatus = (statusId: string) => {
+    const target = availabilityStatuses.find((s) => s.id === statusId);
+    if (!target || target.builtIn) return;
+    setAvailabilityStatuses((prev) => prev.filter((s) => s.id !== statusId));
+    setProducts((prev) =>
+      prev.map((p) => (p.stockStatus === statusId ? { ...p, stockStatus: 'in_stock' } : p))
+    );
   };
 
   const navItems: Array<{ route: AppRoute; label: string; editKey: string }> = [
@@ -287,8 +621,6 @@ function AppContent({
     ...navItems,
     { route: '/admin', label: t.nav.admin, editKey: 'nav.admin' },
   ];
-
-  const featuredProducts = effectiveProducts.slice(0, 3);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F6F4] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5] transition-colors">
@@ -499,8 +831,11 @@ function AppContent({
           <LandingPage
             locale={locale}
             t={t}
-            featuredProducts={featuredProducts}
+            products={effectiveProducts}
+            categories={categories}
+            availabilityStatuses={availabilityStatuses}
             onNavigate={navigate}
+            onNavigateToShop={(preset) => navigate('/shop', { shopPreset: preset })}
             onSelectProduct={(p) => setSelectedProduct(p)}
             onQuickAdd={handleQuickAddProduct}
           />
@@ -511,6 +846,9 @@ function AppContent({
             locale={locale}
             t={t}
             products={effectiveProducts}
+            categories={categories}
+            availabilityStatuses={availabilityStatuses}
+            shopPreset={shopPreset}
             onSelectProduct={(p) => setSelectedProduct(p)}
             onQuickAdd={handleQuickAddProduct}
           />
@@ -526,6 +864,8 @@ function AppContent({
             onOpenQuoteModal={(title, specs) =>
               setQuoteModalState({ open: true, title, specs })
             }
+            onSaveProduct={handleSaveProduct}
+            onRemoveDronePart={handleRemoveDroneConfiguratorPart}
           />
         )}
 
@@ -539,6 +879,8 @@ function AppContent({
             onOpenQuoteModal={(title, specs) =>
               setQuoteModalState({ open: true, title, specs })
             }
+            onSaveProduct={handleSaveProduct}
+            onRemoveDronePart={handleRemoveDroneConfiguratorPart}
           />
         )}
 
@@ -559,9 +901,20 @@ function AppContent({
             locale={locale}
             t={t}
             products={products}
+            categories={categories}
+            availabilityStatuses={availabilityStatuses}
             onSaveProduct={handleSaveProduct}
             onDeleteProduct={handleDeleteProduct}
             onResetDefaults={handleResetDefaultProducts}
+            onAddCategory={handleAddCategory}
+            onUpdateCategory={handleUpdateCategory}
+            onAddSubcategory={handleAddSubcategory}
+            onUpdateSubcategory={handleUpdateSubcategory}
+            onDeleteCategory={handleDeleteCategory}
+            onDeleteSubcategory={handleDeleteSubcategory}
+            onResetCategories={handleResetDefaultCategories}
+            onAddStatus={handleAddStatus}
+            onDeleteStatus={handleDeleteStatus}
           />
         )}
       </main>
@@ -689,8 +1042,8 @@ function AppContent({
           <span className="inline-block w-2 h-2 rounded-full bg-[#D94E1F]" aria-hidden="true" />
           <span className="font-medium">
             {locale === 'nl'
-              ? 'Bewerkmodus actief — klik op gemarkeerde tekst'
-              : 'Edit mode — click any highlighted text'}
+              ? 'Bewerkmodus actief — bewerk tekst of configurator-opties'
+              : 'Edit mode — edit highlighted text or configurator options'}
           </span>
           <span className="text-[#A1A5AE] font-mono">
             {saveStatus === 'saving'
@@ -737,6 +1090,8 @@ function AppContent({
         product={selectedProduct}
         locale={locale}
         t={t}
+        categories={categories}
+        availabilityStatuses={availabilityStatuses}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
       />

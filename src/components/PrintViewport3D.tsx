@@ -17,6 +17,7 @@ import {
   ModelGeometryMetrics,
   PRINT_MATERIALS,
   PrintMaterialId,
+  PrintMaterialSpec,
   UNIT_MULTIPLIERS,
   UnitScale,
 } from '../utils/printModelUtils';
@@ -28,7 +29,9 @@ interface PrintViewport3DProps {
   fileName: string;
   metrics: ModelGeometryMetrics | null;
   materialId: PrintMaterialId;
+  materialSpec?: PrintMaterialSpec;
   colorId: string;
+  colorHex?: string;
   unitScale: UnitScale;
   scalePct: number;
   rotationDeg: { x: number; y: number; z: number };
@@ -175,7 +178,9 @@ export const PrintViewport3D: React.FC<PrintViewport3DProps> = ({
   fileName,
   metrics,
   materialId,
+  materialSpec,
   colorId,
+  colorHex,
   unitScale,
   scalePct,
   rotationDeg,
@@ -638,17 +643,20 @@ export const PrintViewport3D: React.FC<PrintViewport3DProps> = ({
     const engine = engineRef.current;
     if (!engine) return;
 
-    const matSpec = PRINT_MATERIALS.find((m) => m.id === materialId) ?? PRINT_MATERIALS[0];
-    const colorSpec = FILAMENT_COLORS.find((c) => c.id === colorId) ?? FILAMENT_COLORS[0];
+    const matSpec =
+      materialSpec ?? PRINT_MATERIALS.find((m) => m.id === materialId) ?? PRINT_MATERIALS[0];
+    const resolvedHex =
+      colorHex ??
+      (FILAMENT_COLORS.find((c) => c.id === colorId) ?? FILAMENT_COLORS[0]).hex;
 
-    engine.modelMaterial.color.set(colorSpec.hex);
+    engine.modelMaterial.color.set(resolvedHex);
     engine.modelMaterial.roughness = matSpec.roughness;
     engine.modelMaterial.metalness = matSpec.metalness;
     engine.modelMaterial.clearcoat = matSpec.clearcoat;
     engine.modelMaterial.wireframe = wireframe;
     engine.modelMaterial.needsUpdate = true;
     engine.requestRender();
-  }, [materialId, colorId, wireframe]);
+  }, [materialId, materialSpec, colorId, colorHex, wireframe]);
 
   // Helper to apply orientation + scale and re-ground flush on build plate without recreating meshes
   const applyTransformInPlace = (

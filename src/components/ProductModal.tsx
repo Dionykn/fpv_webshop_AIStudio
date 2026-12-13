@@ -1,13 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { Dictionary } from '../i18n';
-import { CartItem, Locale, Product } from '../types';
+import {
+  AvailabilityStatusOption,
+  CartItem,
+  CategoryOption,
+  Locale,
+  Product,
+} from '../types';
+import {
+  formatUnifiedProductStatus,
+  getCategoryLabel,
+  getStatusOption,
+  getStatusTextClass,
+  getSubcategoryLabel,
+  getUnifiedStatusBadgeClass,
+  resolveProductCondition,
+  resolveProductListingType,
+} from '../data/taxonomy';
 import { ProductMedia } from './ProductMedia';
 
 interface ProductModalProps {
   product: Product | null;
   locale: Locale;
   t: Dictionary;
+  categories: CategoryOption[];
+  availabilityStatuses: AvailabilityStatusOption[];
   onClose: () => void;
   onAddToCart: (item: CartItem) => void;
 }
@@ -16,6 +34,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   product,
   locale,
   t,
+  categories,
+  availabilityStatuses,
   onClose,
   onAddToCart,
 }) => {
@@ -44,13 +64,31 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
   const finalPrice = product.price + (activeVariant?.priceDelta ?? 0);
   const fullSku = activeVariant ? `${product.sku}-${activeVariant.skuSuffix}` : product.sku;
+  const statusOpt = getStatusOption(availabilityStatuses, product.stockStatus);
+  const subLabel = getSubcategoryLabel(categories, product.category, product.subcategory, locale);
+  const condition = resolveProductCondition(product);
+  const listingType = resolveProductListingType(product);
+  const isOutOfStock = product.stockStatus === 'out_of_stock';
+
+  const statusLabel = formatUnifiedProductStatus(listingType, condition, t.catalog);
+
+  const assuranceText =
+    listingType === 'custom'
+      ? t.modal.assurance.custom
+      : listingType === 'resale'
+        ? condition === 'opened'
+          ? t.modal.assurance.resale_opened
+          : t.modal.assurance.resale_used
+        : t.modal.assurance.retail;
 
   const handleAdd = () => {
+    if (isOutOfStock) return;
+    const baseSub = activeVariant ? activeVariant.label[locale] : product.shortSpec[locale];
     onAddToCart({
       cartItemId: `${product.id}-${activeVariant?.id ?? 'default'}`,
       kind: 'catalog',
       title: product.name[locale],
-      subtitle: activeVariant ? activeVariant.label[locale] : product.shortSpec[locale],
+      subtitle: `${statusLabel} — ${baseSub}`,
       unitPrice: finalPrice,
       quantity: 1,
       image: product.image,
@@ -72,8 +110,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#ECECE8] dark:border-[#24272D]">
-          <div className="flex items-center gap-2 text-xs text-[#4B4E54] dark:text-[#A4A8B0]">
-            <span>{t.catalog.categoryNames[product.category]}</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#4B4E54] dark:text-[#A4A8B0]">
+            <span>{getCategoryLabel(categories, product.category, locale)}</span>
+            {subLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{subLabel}</span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span className="font-mono">
               {t.modal.sku}: {fullSku}
@@ -98,21 +142,28 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           {/* Right Contiguous Purchase Module */}
           <div className="md:col-span-6 p-6 md:p-7 flex flex-col justify-between gap-6">
             <div>
-              <div
-                className={`text-xs font-medium ${
-                  product.stockStatus === 'in_stock'
-                    ? 'text-[#15803D] dark:text-[#4ADE80]'
-                    : 'text-[#B45309] dark:text-[#FBBF24]'
-                }`}
-              >
-                {product.stockStatus === 'in_stock'
-                  ? `${t.catalog.inStock} · ${t.modal.readyToShip}`
-                  : `${t.catalog.builtToOrder} · ${product.leadTimeDays} ${t.modal.days}`}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className={`text-xs ${getStatusTextClass(statusOpt.tone)}`}>
+                  {statusOpt.id === 'in_stock'
+                    ? `${statusOpt.label[locale] || statusOpt.label.en} · ${t.modal.readyToShip}`
+                    : statusOpt.id === 'built_to_order'
+                      ? `${statusOpt.label[locale] || statusOpt.label.en} · ${product.leadTimeDays} ${t.modal.days}`
+                      : isOutOfStock || product.leadTimeDays <= 1
+                        ? statusOpt.label[locale] || statusOpt.label.en
+                        : `${statusOpt.label[locale] || statusOpt.label.en} · ${product.leadTimeDays} ${t.modal.days}`}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-block px-2 py-0.5 text-[11px] font-medium rounded border ${getUnifiedStatusBadgeClass(listingType, condition)}`}
+                  >
+                    {statusLabel}
+                  </span>
+                </div>
               </div>
 
               <h2
                 id="pdp-title"
-                className="mt-2 text-xl md:text-2xl font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                className="mt-2.5 text-xl md:text-2xl font-semibold text-[#111214] dark:text-[#F2F3F5]"
               >
                 {product.name[locale]}
               </h2>
@@ -120,6 +171,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               <p className="mt-3 text-sm leading-relaxed text-[#4B4E54] dark:text-[#A4A8B0]">
                 {product.description[locale]}
               </p>
+
+              <div className="mt-4 px-3.5 py-2.5 rounded-lg border text-xs leading-relaxed bg-[#F6F6F4] dark:bg-[#101113] border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0]">
+                <span className="font-semibold text-[#111214] dark:text-[#F2F3F5]">
+                  {statusLabel}:
+                </span>{' '}
+                {assuranceText}
+              </div>
 
               {/* Variants */}
               {product.variants.length > 0 && (
@@ -186,14 +244,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
               <button
                 type="button"
+                disabled={isOutOfStock}
                 onClick={handleAdd}
-                className={`px-6 py-3 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
-                  added
-                    ? 'bg-[#15803D] text-[#FFFFFF]'
-                    : 'bg-[#D94E1F] text-[#FFFFFF] hover:bg-[#BF4117]'
+                className={`px-6 py-3 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                  isOutOfStock
+                    ? 'bg-[#ECECE8] dark:bg-[#26282C] text-[#737780] dark:text-[#7E838C] cursor-not-allowed'
+                    : added
+                      ? 'bg-[#15803D] text-[#FFFFFF] cursor-pointer'
+                      : 'bg-[#D94E1F] text-[#FFFFFF] hover:bg-[#BF4117] cursor-pointer'
                 }`}
               >
-                {added ? (
+                {isOutOfStock ? (
+                  <span>{t.catalog.outOfStock}</span>
+                ) : added ? (
                   <>
                     <Check className="w-4 h-4" />
                     <span>{t.catalog.addedFeedback}</span>

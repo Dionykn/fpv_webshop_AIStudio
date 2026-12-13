@@ -9,12 +9,45 @@ export type AppRoute =
   | '/tools'
   | '/admin';
 
-export type ProductCategory =
-  | 'fpv_drones'
-  | 'liion_packs'
-  | 'drone_parts'
-  | 'diy_electronics'
-  | '3d_prints';
+export type ShopSortOption = 'featured' | 'popular' | 'newest' | 'price_asc' | 'price_desc';
+
+export type ProductCategory = string;
+
+export type StockStatus = string;
+
+export interface ShopPreset {
+  listingType?: 'all' | ProductListingType;
+  condition?: 'all' | ProductCondition;
+  sortBy?: ShopSortOption;
+  category?: 'all' | ProductCategory;
+  nonce?: number;
+}
+
+export type ProductCondition = 'new' | 'used' | 'opened';
+
+export type ProductListingType = 'retail' | 'resale' | 'custom';
+
+export type StatusTone = 'green' | 'amber' | 'red' | 'blue' | 'neutral';
+
+export interface SubcategoryOption {
+  id: string;
+  label: BilingualText;
+  builtIn?: boolean;
+}
+
+export interface CategoryOption {
+  id: string;
+  label: BilingualText;
+  subcategories: SubcategoryOption[];
+  builtIn?: boolean;
+}
+
+export interface AvailabilityStatusOption {
+  id: string;
+  label: BilingualText;
+  tone: StatusTone;
+  builtIn?: boolean;
+}
 
 export type DronePropStyle = 'open' | 'ducted';
 
@@ -55,11 +88,14 @@ export interface Product {
   id: string;
   sku: string;
   category: ProductCategory;
+  subcategory?: string;
+  condition?: ProductCondition;
+  listingType?: ProductListingType;
   name: BilingualText;
   shortSpec: BilingualText;
   description: BilingualText;
   price: number;
-  stockStatus: 'in_stock' | 'built_to_order';
+  stockStatus: StockStatus;
   leadTimeDays: number;
   image?: string;
   svgType?:
@@ -73,9 +109,12 @@ export interface Product {
   | 'video_vtx'
     | 'gps_module'
   | 'print_3d';
-variants: ProductVariant[];
-specs: ProductSpecRow[];
-configuratorMeta ?: ConfiguratorPartMeta;
+  variants: ProductVariant[];
+  specs: ProductSpecRow[];
+  configuratorMeta?: ConfiguratorPartMeta;
+  isPopular?: boolean;
+  isNewArrival?: boolean;
+  addedAt?: number;
 }
 
 export interface CustomBuildSpecLine {
@@ -115,9 +154,53 @@ export interface LiIonConfigState {
   series: number;
   parallel: number;
   layoutCols: number;
+  layoutShape: 'grid' | 'triangle';
   connectorId: string;
+  wireGaugeId: string;
   bmsId: string;
   notes: string;
+}
+
+export interface DronePropSizeOption {
+  size: number;
+  styles: DronePropStyle[];
+}
+
+export interface DroneCellCountOption {
+  cells: number;
+  minPropSize: number;
+  maxPropSize: number;
+}
+
+export interface DroneTuningOption {
+  id: string;
+  name: BilingualText;
+  detail: BilingualText;
+  price: number;
+  leadExtraDays: number;
+}
+
+export interface LiIonConnectorOption {
+  id: string;
+  name: string;
+  maxRecommendedAmps: number;
+  price: number;
+}
+
+export interface LiIonWireGaugeOption {
+  id: string;
+  name: string;
+  awg: number;
+  maxRecommendedAmps: number;
+  price: number;
+}
+
+export interface LiIonBmsOption {
+  id: string;
+  name: BilingualText;
+  detail: BilingualText;
+  price: number;
+  weightG: number;
 }
 
 export interface SiteContextMetric {
@@ -158,4 +241,5 @@ export interface SiteContext {
     copyright: BilingualText;
   };
 }
+
 

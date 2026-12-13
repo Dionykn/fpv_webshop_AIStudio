@@ -20,10 +20,46 @@ export interface Dictionary {
     featuredTitle: string;
     featuredSubtitle: string;
     viewAllShop: string;
+    shopShortcutsTitle: string;
+    shopShortcutsSubtitle: string;
+    shopShortcuts: {
+      newItem: {
+        kicker: string;
+        title: string;
+        body: string;
+        cta: string;
+      };
+      usedItem: {
+        kicker: string;
+        title: string;
+        body: string;
+        cta: string;
+      };
+    };
+    customOrdersTitle: string;
+    customOrdersSubtitle: string;
+    customOrders: Array<{
+      route: '/drone-configurator' | '/li-ion-configurator' | '/3d-print';
+      kicker: string;
+      spec: string;
+      title: string;
+      body: string;
+      cta: string;
+    }>;
     departmentsTitle: string;
+    departmentsSubtitle: string;
+    popularReelTitle: string;
+    popularReelSubtitle: string;
+    newestReelTitle: string;
+    newestReelSubtitle: string;
+    reelPrev: string;
+    reelNext: string;
+    exploreToolsCta: string;
+    itemsCountLabel: string;
     departments: Array<{
       route: '/shop' | '/drone-configurator' | '/li-ion-configurator' | '/3d-print';
       kicker: string;
+      spec: string;
       title: string;
       body: string;
       cta: string;
@@ -34,7 +70,11 @@ export interface Dictionary {
     headline: string;
     subtitle: string;
     primaryCta: string;
+    primarySub: string;
     secondaryCta: string;
+    secondarySub: string;
+    tertiaryCta: string;
+    tertiarySub: string;
     trustLine: string;
   };
   metrics: Array<{ value: string; label: string }>;
@@ -52,11 +92,14 @@ export interface Dictionary {
     sortLabel: string;
     sortOptions: {
       featured: string;
+      popular: string;
+      newest: string;
       priceAsc: string;
       priceDesc: string;
     };
     inStock: string;
     builtToOrder: string;
+    outOfStock: string;
     addToCart: string;
     addedFeedback: string;
     quickView: string;
@@ -69,10 +112,33 @@ export interface Dictionary {
       diy_electronics: string;
       '3d_prints': string;
     };
+    listingTypes: {
+      label: string;
+      retail: string;
+      resale: string;
+      custom: string;
+    };
+    conditions: {
+      label: string;
+      new: string;
+      opened: string;
+      used: string;
+    };
+    channelGuide: {
+      title: string;
+      allAction: string;
+      retailTitle: string;
+      retailDesc: string;
+      resaleTitle: string;
+      resaleDesc: string;
+      customTitle: string;
+      customDesc: string;
+    };
     subFilters: {
       allOption: string;
       itemsCount: string;
       clearFilters: string;
+      subcategoryLabel: string;
       availabilityLabel: string;
       priceLabel: string;
       priceUnder50: string;
@@ -108,6 +174,14 @@ export interface Dictionary {
     readyToShip: string;
     sku: string;
     vatIncluded: string;
+    listingTypeLabel: string;
+    conditionLabel: string;
+    assurance: {
+      retail: string;
+      resale_opened: string;
+      resale_used: string;
+      custom: string;
+    };
   };
   configurator: {
     sectionTitle: string;
@@ -164,12 +238,17 @@ export interface Dictionary {
       flatLabel: string;
       tallLabel: string;
       gridColumnsLabel: string;
+      gridShapeLabel: string;
+      triangleShapeLabel: string;
+      triangleUnavailableHint: string;
+      triangleLabel: string;
       legendPosUp: string;
       legendNegUp: string;
       legendParallel: string;
       legendSeriesTop: string;
       legendSeriesBottom: string;
       connector: string;
+      wireGauge: string;
       protection: string;
       packNotes: string;
       packNotesPlaceholder: string;
@@ -187,6 +266,7 @@ export interface Dictionary {
       requestQuote: string;
       customPackTitle: string;
       ampWarning: string;
+      wireAmpWarning: string;
       voltageWarning: string;
     };
   };
@@ -249,6 +329,7 @@ export interface Dictionary {
     searchPlaceholder: string;
     colProduct: string;
     colCategory: string;
+    colOrigin: string;
     colStatus: string;
     colPrice: string;
     colActions: string;
@@ -260,9 +341,46 @@ export interface Dictionary {
     modalEditTitle: string;
     skuLabel: string;
     categoryLabel: string;
+    subcategoryLabel: string;
+    subcategoryNone: string;
+      listingTypeLabel: string;
+      conditionLabel: string;
+      retailAlwaysNewHint: string;
+      resaleConditionLabel: string;
+      customUpcycledHint: string;
     stockLabel: string;
     leadTimeLabel: string;
     priceLabel: string;
+    addNewShort: string;
+    newCategoryEnPlaceholder: string;
+    newCategoryNlPlaceholder: string;
+    newSubcategoryEnPlaceholder: string;
+    newSubcategoryNlPlaceholder: string;
+    newStatusEnPlaceholder: string;
+    newStatusNlPlaceholder: string;
+    statusToneLabel: string;
+    statusTones: {
+      green: string;
+      amber: string;
+      red: string;
+      blue: string;
+      neutral: string;
+    };
+    createItem: string;
+    saveItem: string;
+    editCategoryTitle: string;
+    editSubcategoryTitle: string;
+    manageTaxonomyButton: string;
+    taxonomyPanelTitle: string;
+    taxonomyPanelSubtitle: string;
+    categoriesListTitle: string;
+    subcategoriesForLabel: string;
+    statusesListTitle: string;
+    builtInTag: string;
+    discardTitle: string;
+    discardBody: string;
+    keepEditing: string;
+    discardConfirm: string;
     nameEnLabel: string;
     nameNlLabel: string;
     shortSpecEnLabel: string;
@@ -299,6 +417,10 @@ export interface Dictionary {
     flightMultiplierLabel: string;
     saveProduct: string;
     emptyState: string;
+    reelCurationTitle: string;
+    reelCurationHint: string;
+    pinPopularLabel: string;
+    pinNewestLabel: string;
   };
   tools: {
     pageTitle: string;
@@ -343,6 +465,9 @@ export interface Dictionary {
       stackBrick: string;
       stackFlat: string;
       stackInline: string;
+      stackTriangle: string;
+      triangleUnavailableHint: string;
+      triangleLabel: string;
       spacerLabel: string;
       spacerBare: string;
       spacerHolders: string;
@@ -489,36 +614,98 @@ export const dictionaries: Record<Locale, Dictionary> = {
       featuredTitle: 'Featured Bench Hardware',
       featuredSubtitle:
         'A selection of ready-to-ship drones, spot-welded battery packs, and workshop tools. Visit the full shop to filter all SKUs.',
-      viewAllShop: 'Open Full Shop',
-      departmentsTitle: 'Built for Pilots & Makers',
-      departments: [
-        {
-          route: '/shop',
-          kicker: 'Prebuilt & DIY Parts',
-          title: 'Hardware & Electronics Shop',
-          body: 'Browse tested flight stacks, ELRS diversity receivers, capacitor spot welders, and ready-to-fly airframes.',
-          cta: 'Browse Shop',
+      viewAllShop: 'See More',
+      shopShortcutsTitle: 'Shop Hardware',
+      shopShortcutsSubtitle:
+        'Browse factory-new electronics and airframes, or save on bench-verified open-box and pre-owned resale finds.',
+      shopShortcuts: {
+        newItem: {
+          kicker: 'Retail & New Builds',
+          title: 'Shop New',
+          body: 'Factory-new flight stacks, ELRS receivers, spot welders, frames, and new workshop airframes ready to ship.',
+          cta: 'Browse New Hardware',
         },
+        usedItem: {
+          kicker: 'Opened & Pre-Owned',
+          title: 'Shop Used',
+          body: 'Open-box returns and inspected pre-owned FPV gear verified on our bench with transparent condition grading.',
+          cta: 'Browse Used & Resale',
+        },
+      },
+      customOrdersTitle: 'Custom Orders',
+      customOrdersSubtitle:
+        'Built to your exact specification in our workshop — configure a custom FPV drone, spot-welded Li-Ion battery pack, or 3D print.',
+      customOrders: [
         {
           route: '/drone-configurator',
           kicker: 'Custom Airframes',
-          title: 'FPV Drone Configurator',
-          body: 'Specify your frame class, digital or analog video system, radio link, GPS, and Blackbox PID tuning on request.',
+          spec: '1.2"–5.0" · Open & Ducted',
+          title: 'Custom Drone',
+          body: 'Specify frame class, digital or analog video, radio link, GPS, and Blackbox PID tuning with live weight and flight-time math.',
           cta: 'Configure Drone',
         },
         {
           route: '/li-ion-configurator',
           kicker: 'Custom Battery Packs',
+          spec: '21700 / 18650 · S × P Grid',
+          title: 'Custom Li-Ion Pack',
+          body: 'Design exact S × P topology with Molicel or Samsung cells, copper-nickel sandwich welds, wire gauge, and connector ratings.',
+          cta: 'Configure Li-Ion',
+        },
+        {
+          route: '/3d-print',
+          kicker: 'On-Demand Additive',
+          spec: '256³ mm · STL / OBJ / 3MF',
+          title: 'Custom 3D Print',
+          body: 'Upload your 3D model, inspect geometry on our virtual build plate, choose TPU, PETG-CF, or PA12-CF, and get instant pricing.',
+          cta: 'Open 3D Print Studio',
+        },
+      ],
+      departmentsTitle: 'Jump Straight Into a Studio or Shop',
+      departmentsSubtitle:
+        'Buy verified hardware off the shelf, configure a custom drone or Li-Ion battery pack, or upload a 3D CAD file for on-demand printing.',
+      popularReelTitle: 'Popular Items',
+      popularReelSubtitle:
+        'Most-ordered drones, spot-welded Li-Ion packs, flight stacks, and workshop tools from our bench.',
+      newestReelTitle: 'Newest Items',
+      newestReelSubtitle:
+        'Latest hardware drops, freshly verified open-box and pre-owned resale units, and newly listed components.',
+      reelPrev: 'Scroll left',
+      reelNext: 'Scroll right',
+      exploreToolsCta: 'DIY Engineering Calculators',
+      itemsCountLabel: 'items',
+      departments: [
+        {
+          route: '/shop',
+          kicker: 'Retail · Resale · Custom',
+          spec: 'Ready-to-ship SKUs',
+          title: 'Hardware & Electronics Shop',
+          body: 'Browse tested flight stacks, ELRS diversity receivers, capacitor spot welders, resale finds, and ready-to-fly airframes.',
+          cta: 'Browse Shop',
+        },
+        {
+          route: '/drone-configurator',
+          kicker: 'Custom Airframes',
+          spec: '1.2"–5.0" · Open & Ducted',
+          title: 'FPV Drone Configurator',
+          body: 'Specify frame class, digital or analog video, radio link, GPS, and Blackbox PID tuning with live weight and flight-time math.',
+          cta: 'Configure Drone',
+        },
+        {
+          route: '/li-ion-configurator',
+          kicker: 'Custom Battery Packs',
+          spec: '21700 / 18650 · S × P Grid',
           title: 'Li-Ion Pack Configurator',
-          body: 'Calculate exact S × P cell topology with Molicel or Samsung cells, copper-nickel welds, and connector options.',
+          body: 'Design exact S × P topology with Molicel or Samsung cells, copper-nickel sandwich welds, wire gauge, and connector ratings.',
           cta: 'Configure Pack',
         },
         {
           route: '/3d-print',
           kicker: 'On-Demand Additive',
-          title: '3D Print Service',
-          body: 'Upload STL, OBJ, 3MF, or GLB files, inspect your geometry in 3D, use our recommended profile or tune print parameters, and order.',
-          cta: 'Upload 3D File',
+          spec: '256³ mm · STL / OBJ / 3MF',
+          title: '3D Print Studio',
+          body: 'Upload your 3D model, inspect geometry on our virtual build plate, choose TPU/PETG-CF/PA12-CF, and get instant pricing.',
+          cta: 'Open Print Studio',
         },
       ],
     },
@@ -527,8 +714,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       headline: 'Custom FPV drones, spot-welded Li-Ion packs, and bench electronics.',
       subtitle:
         'Order prebuilt airframes and high-discharge battery packs straight from our shelf, or configure an exact build on request with verified Blackbox tuning and pure copper-nickel welds.',
-      primaryCta: 'Configure a Build',
-      secondaryCta: 'Browse Catalog',
+      primaryCta: 'Shop Retail',
+      primarySub: 'Factory-new gear',
+      secondaryCta: 'Shop Resale',
+      secondarySub: 'Opened & pre-owned',
+      tertiaryCta: 'Shop Custom',
+      tertiarySub: 'Bench-built rigs',
       trustLine: 'Molicel & Samsung Grade-A cells · Calibrated Kweld spot welds · 2-year solder warranty',
     },
     metrics: [
@@ -552,11 +743,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sortLabel: 'Sort',
       sortOptions: {
         featured: 'Featured',
+        popular: 'Most Popular',
+        newest: 'Newest Arrivals',
         priceAsc: 'Price: Low to High',
         priceDesc: 'Price: High to Low',
       },
       inStock: 'In Stock',
       builtToOrder: 'Built to Order',
+      outOfStock: 'Out of Stock',
       addToCart: 'Add to Cart',
       addedFeedback: 'Added',
       quickView: 'Specs & Options',
@@ -569,10 +763,33 @@ export const dictionaries: Record<Locale, Dictionary> = {
         diy_electronics: 'DIY Electronics',
         '3d_prints': '3D Prints',
       },
+      listingTypes: {
+        label: 'Product Type',
+        retail: 'Retail',
+        resale: 'Resale',
+        custom: 'Custom Built',
+      },
+      conditions: {
+        label: 'Condition',
+        new: 'New',
+        opened: 'Opened',
+        used: 'Used',
+      },
+      channelGuide: {
+        title: 'How we supply hardware',
+        allAction: 'Show all',
+        retailTitle: 'Retail (Always New)',
+        retailDesc: 'Factory-new electronics, frames, receivers & tools ready to ship.',
+        resaleTitle: 'Resale (Opened & Used)',
+        resaleDesc: 'Open-box returns & pre-owned gear inspected and bench-tested.',
+        customTitle: 'Custom Built (May Use Upcycled Parts)',
+        customDesc: 'FPV drones & Li-Ion packs built to order in Eindhoven — builds may incorporate bench-tested upcycled parts.',
+      },
       subFilters: {
         allOption: 'All',
         itemsCount: 'items',
         clearFilters: 'Clear filters',
+        subcategoryLabel: 'Subcategory',
         availabilityLabel: 'Availability',
         priceLabel: 'Price',
         priceUnder50: 'Under €50',
@@ -608,6 +825,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       readyToShip: 'Ships same or next business day',
       sku: 'SKU',
       vatIncluded: 'Incl. 21% VAT',
+      listingTypeLabel: 'Product Type',
+      conditionLabel: 'Condition',
+      assurance: {
+        retail: 'Brand-new retail hardware in original packaging with standard workshop support.',
+        resale_opened: 'Opened box — packaging was opened, unit is unused and bench-verified in Eindhoven.',
+        resale_used: 'Used resale item — thoroughly inspected, cleaned, and flight/bench-tested in Eindhoven.',
+        custom: 'Custom built in our Eindhoven workshop — calibrated and tested; builds may incorporate bench-verified upcycled parts.',
+      },
     },
     configurator: {
       sectionTitle: 'On-Request Build Studio',
@@ -665,13 +890,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
         flatLabel: 'Flat',
         tallLabel: 'Square',
         gridColumnsLabel: 'wide ×',
+        gridShapeLabel: 'Rectangular Grid',
+        triangleShapeLabel: 'Triangular',
+        triangleUnavailableHint: 'Triangular layout requires 3, 6, 10, 15, 21, 28, or 36 cells (e.g. 3S1P, 6S1P, 3S2P).',
+        triangleLabel: 'Triangle',
         legendPosUp: '+ Up',
         legendNegUp: '− Up',
         legendParallel: 'Parallel busbar (P)',
         legendSeriesTop: 'Series bridge (top)',
         legendSeriesBottom: 'Series bridge (back)',
-        connector: '06. Discharge Lead & Connector',
-        protection: '07. BMS & Thermal Monitoring',
+        connector: '06. Connector Type',
+        wireGauge: '07. Wire Gauge (AWG)',
+        protection: '08. BMS & Thermal Monitoring',
         packNotes: 'Pack Notes (Lead length, heatshrink color, JST pinout)',
         packNotesPlaceholder: 'Example: 140mm silicone leads, matte black shrink, 10k NTC thermistor...',
         summaryTitle: 'Pack Electrical & Mass Summary',
@@ -687,7 +917,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         addPack: 'Add Custom Pack to Cart',
         requestQuote: 'Request Batch / OEM Quote',
         customPackTitle: 'Custom Li-Ion Pack',
-        ampWarning: 'Continuous draw exceeds XT30 rating (30A). Consider XT60 or XT90-S.',
+        ampWarning: 'Continuous draw exceeds selected connector rating. Choose a higher-rated connector.',
+        wireAmpWarning: 'Continuous draw exceeds selected wire gauge rating. Choose a thicker AWG wire.',
         voltageWarning: 'Pack exceeds 6S (25.2V). Verify ESC and BMS voltage tolerances.',
       },
     },
@@ -771,6 +1002,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       searchPlaceholder: 'Filter by SKU or product name...',
       colProduct: 'Product',
       colCategory: 'Category',
+      colOrigin: 'Type / Condition',
       colStatus: 'Availability',
       colPrice: 'Price',
       colActions: 'Actions',
@@ -782,9 +1014,46 @@ export const dictionaries: Record<Locale, Dictionary> = {
       modalEditTitle: 'Edit Product Card',
       skuLabel: 'SKU',
       categoryLabel: 'Category',
+      subcategoryLabel: 'Subcategory',
+      subcategoryNone: 'No subcategory',
+      listingTypeLabel: 'Product Type',
+      conditionLabel: 'Condition',
+      retailAlwaysNewHint: 'Retail products are always brand-new.',
+      resaleConditionLabel: 'Resale Condition',
+      customUpcycledHint: 'Custom Built items automatically disclose to buyers that tested upcycled parts may be used.',
       stockLabel: 'Availability',
       leadTimeLabel: 'Lead Time (days)',
       priceLabel: 'Base Price (€)',
+      addNewShort: 'New',
+      newCategoryEnPlaceholder: 'Category name (EN)',
+      newCategoryNlPlaceholder: 'Category name (NL, optional)',
+      newSubcategoryEnPlaceholder: 'Subcategory name (EN)',
+      newSubcategoryNlPlaceholder: 'Subcategory name (NL, optional)',
+      newStatusEnPlaceholder: 'Status label (EN)',
+      newStatusNlPlaceholder: 'Status label (NL, optional)',
+      statusToneLabel: 'Color Tone',
+      statusTones: {
+        green: 'Green (Available)',
+        amber: 'Amber (Build / Low)',
+        red: 'Red (Unavailable)',
+        blue: 'Blue (Pre-Order)',
+        neutral: 'Neutral',
+      },
+      createItem: 'Add',
+      saveItem: 'Save',
+      editCategoryTitle: 'Edit Category',
+      editSubcategoryTitle: 'Edit Subcategory',
+      manageTaxonomyButton: 'Categories & Statuses',
+      taxonomyPanelTitle: 'Categories, Subcategories & Availability Statuses',
+      taxonomyPanelSubtitle: 'Create or remove custom shop categories, nested subcategories, and stock availability labels.',
+      categoriesListTitle: 'Categories & Subcategories',
+      subcategoriesForLabel: 'Subcategories',
+      statusesListTitle: 'Availability Statuses',
+      builtInTag: 'Built-in',
+      discardTitle: 'Discard entered values?',
+      discardBody: 'You have unsaved values in this product card. Closing now will lose everything you entered.',
+      keepEditing: 'Keep Editing',
+      discardConfirm: 'Discard Changes',
       nameEnLabel: 'Product Name (EN)',
       nameNlLabel: 'Product Name (NL)',
       shortSpecEnLabel: 'Card Spec Line (EN)',
@@ -821,6 +1090,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       flightMultiplierLabel: 'Efficiency Multiplier',
       saveProduct: 'Save Product Card',
       emptyState: 'No products match your filter.',
+      reelCurationTitle: 'Home Page Reels',
+      reelCurationHint: 'Choose whether this product appears in the Popular Items or Newest Items reels on the home page.',
+      pinPopularLabel: 'Feature in Popular Items reel',
+      pinNewestLabel: 'Highlight in Newest Items reel',
     },
     tools: {
       pageTitle: 'DIY Engineering Calculators',
@@ -868,6 +1141,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
         stackBrick: 'Compact Brick (2+ rows)',
         stackFlat: 'Single-Layer Flat',
         stackInline: 'Inline Stick',
+        stackTriangle: 'Triangular Bundle (3, 6, 10… cells)',
+        triangleUnavailableHint: 'Triangular requires 3, 6, 10, 15, 21, 28, or 36 cells (e.g. 3S1P, 6S1P, 3S2P).',
+        triangleLabel: 'Triangle',
         spacerLabel: 'Insulation / Cell Holders',
         spacerBare: 'Kapton + Fishpaper (+1.5 mm)',
         spacerHolders: 'Plastic Cell Holders (+2.5 mm/cell)',
@@ -1014,36 +1290,98 @@ export const dictionaries: Record<Locale, Dictionary> = {
       featuredTitle: 'Uitgelichte Hardware',
       featuredSubtitle:
         'Een greep uit onze vliegklare drones, gepuntlaste accupakketten en werkbankgereedschap. Bekijk de webshop voor het volledige aanbod.',
-      viewAllShop: 'Naar Volledige Webshop',
-      departmentsTitle: 'Gebouwd voor Piloten & Bouwers',
-      departments: [
-        {
-          route: '/shop',
-          kicker: 'Direct Leverbaar & DIY',
-          title: 'Hardware & Elektronica Webshop',
-          body: 'Bestel geteste vluchtstacks, ELRS-ontvangers, condensator puntlassers en vliegklare drones uit voorraad.',
-          cta: 'Bekijk Webshop',
+      viewAllShop: 'Bekijk meer',
+      shopShortcutsTitle: 'Direct naar de Webshop',
+      shopShortcutsSubtitle:
+        'Bestel fabrieksnieuwe elektronica en frames, of bespaar op gecontroleerde open-box en gebruikte resale-hardware.',
+      shopShortcuts: {
+        newItem: {
+          kicker: 'Retail & Nieuw Bouwwerk',
+          title: 'Shop Nieuw',
+          body: 'Fabrieksnieuwe vluchtstacks, ELRS-ontvangers, puntlassers, frames en nieuwe drones direct uit voorraad.',
+          cta: 'Bekijk Nieuw Aanbod',
         },
+        usedItem: {
+          kicker: 'Geopend & Gebruikt',
+          title: 'Shop Gebruikt',
+          body: 'Geopende retouren en nagekeken tweedehands FPV-hardware, volledig getest op onze werkbank met heldere conditie.',
+          cta: 'Bekijk Gebruikt & Resale',
+        },
+      },
+      customOrdersTitle: 'Maatwerk Bestellen',
+      customOrdersSubtitle:
+        'Op aanvraag gebouwd in onze werkplaats — stel een maatwerk FPV drone, gepuntlaste Li-Ion accu of 3D-printopdracht samen.',
+      customOrders: [
         {
           route: '/drone-configurator',
           kicker: 'Maatwerk Drones',
-          title: 'FPV Drone Configurator',
-          body: 'Kies uw frameklasse, digitaal of analoog videosysteem, radioprotocol, GPS en Blackbox PID-afstelling op aanvraag.',
+          spec: '1.2"–5.0" · Open & Ducted',
+          title: 'Maatwerk Drone',
+          body: 'Kies frameklasse, digitaal of analoog video, radioprotocol, GPS en Blackbox-afstelling met live gewichts- en vliegtijdberekening.',
           cta: 'Stel Drone Samen',
         },
         {
           route: '/li-ion-configurator',
           kicker: 'Maatwerk Accupakketten',
+          spec: '21700 / 18650 · S × P Raster',
+          title: 'Maatwerk Li-Ion Accu',
+          body: 'Ontwerp uw exacte S × P opbouw met Molicel of Samsung cellen, koper-nikkel laswerk, kabeldikte en stekkers.',
+          cta: 'Stel Li-Ion Samen',
+        },
+        {
+          route: '/3d-print',
+          kicker: 'On-Demand 3D Printen',
+          spec: '256³ mm · STL / OBJ / 3MF',
+          title: 'Maatwerk 3D Print',
+          body: 'Upload uw 3D-model, inspecteer het op onze virtuele bouwplaat, kies TPU, PETG-CF of PA12-CF en bereken direct de prijs.',
+          cta: 'Open 3D Print Studio',
+        },
+      ],
+      departmentsTitle: 'Direct naar Studio of Webshop',
+      departmentsSubtitle:
+        'Bestel geteste hardware uit voorraad, configureer een maatwerk drone of Li-Ion accu, of upload een 3D-bestand voor directe printservice.',
+      popularReelTitle: 'Populaire Producten',
+      popularReelSubtitle:
+        'Meest bestelde drones, gepuntlaste Li-Ion pakketten, vluchtstacks en werkbankgereedschap.',
+      newestReelTitle: 'Nieuwste Producten',
+      newestReelSubtitle:
+        'De nieuwste hardware, vers gecontroleerde open-box en tweedehands resale items en recente onderdelen.',
+      reelPrev: 'Scroll naar links',
+      reelNext: 'Scroll naar rechts',
+      exploreToolsCta: 'DIY Technische Rekenhulp',
+      itemsCountLabel: 'artikelen',
+      departments: [
+        {
+          route: '/shop',
+          kicker: 'Retail · Resale · Maatwerk',
+          spec: 'Direct leverbare SKUs',
+          title: 'Hardware & Elektronica Webshop',
+          body: 'Bestel geteste vluchtstacks, ELRS-ontvangers, condensator puntlassers, resale aanbod en vliegklare drones.',
+          cta: 'Bekijk Webshop',
+        },
+        {
+          route: '/drone-configurator',
+          kicker: 'Maatwerk Drones',
+          spec: '1.2"–5.0" · Open & Ducted',
+          title: 'FPV Drone Configurator',
+          body: 'Kies frameklasse, digitaal of analoog video, radioprotocol, GPS en Blackbox-afstelling met live gewichts- en vliegtijdberekening.',
+          cta: 'Stel Drone Samen',
+        },
+        {
+          route: '/li-ion-configurator',
+          kicker: 'Maatwerk Accupakketten',
+          spec: '21700 / 18650 · S × P Raster',
           title: 'Li-Ion Accu Configurator',
-          body: 'Bereken direct de exacte S × P configuratie met Molicel of Samsung cellen, koper-nikkel laswerk en stekkers.',
+          body: 'Ontwerp uw exacte S × P opbouw met Molicel of Samsung cellen, koper-nikkel laswerk, kabeldikte en stekkers.',
           cta: 'Stel Accu Samen',
         },
         {
           route: '/3d-print',
-          kicker: '3D Printservice',
+          kicker: 'On-Demand 3D Printen',
+          spec: '256³ mm · STL / OBJ / 3MF',
           title: '3D Print Studio',
-          body: 'Upload STL-, OBJ-, 3MF- of GLB-bestanden, bekijk het model in 3D, kies aanbevolen of eigen printinstellingen en bestel.',
-          cta: 'Upload 3D Bestand',
+          body: 'Upload uw 3D-model, inspecteer het op onze virtuele bouwplaat, kies TPU/PETG-CF/PA12-CF en bereken direct de prijs.',
+          cta: 'Open Print Studio',
         },
       ],
     },
@@ -1052,8 +1390,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       headline: "Maatwerk FPV drones, gepuntlaste Li-Ion accu's en werkbank elektronica.",
       subtitle:
         'Bestel direct vliegklare drones en hoogvermogen accupakketten uit voorraad, of stel uw eigen drone of accupakket op aanvraag samen met Blackbox-tuning en koper-nikkel laswerk.',
-      primaryCta: 'Start Configurator',
-      secondaryCta: 'Bekijk Catalogus',
+      primaryCta: 'Shop Retail',
+      primarySub: 'Fabrieksnieuw',
+      secondaryCta: 'Shop Resale',
+      secondarySub: 'Geopend & gebruikt',
+      tertiaryCta: 'Shop Maatwerk',
+      tertiarySub: 'Uit de werkplaats',
       trustLine: 'Molicel & Samsung Grade-A cellen · Gekalibreerd Kweld puntlaswerk · 2 jaar soldeergarantie',
     },
     metrics: [
@@ -1077,11 +1419,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sortLabel: 'Sorteren',
       sortOptions: {
         featured: 'Aanbevolen',
+        popular: 'Populairste',
+        newest: 'Nieuwste',
         priceAsc: 'Prijs: Laag naar Hoog',
         priceDesc: 'Prijs: Hoog naar Laag',
       },
       inStock: 'Op voorraad',
       builtToOrder: 'Op bestelling',
+      outOfStock: 'Niet op voorraad',
       addToCart: 'In Winkelwagen',
       addedFeedback: 'Toegevoegd',
       quickView: 'Specs & Opties',
@@ -1094,10 +1439,33 @@ export const dictionaries: Record<Locale, Dictionary> = {
         diy_electronics: 'DIY Elektronica',
         '3d_prints': '3D Prints',
       },
+      listingTypes: {
+        label: 'Producttype',
+        retail: 'Retail',
+        resale: 'Resale',
+        custom: 'Maatwerk',
+      },
+      conditions: {
+        label: 'Conditie',
+        new: 'Nieuw',
+        opened: 'Geopend',
+        used: 'Gebruikt',
+      },
+      channelGuide: {
+        title: 'Hoe wij hardware leveren',
+        allAction: 'Toon alles',
+        retailTitle: 'Retail (Altijd Nieuw)',
+        retailDesc: 'Fabrieksnieuwe elektronica, ontvangers, frames & gereedschap.',
+        resaleTitle: 'Resale (Geopend & Gebruikt)',
+        resaleDesc: 'Geopende retouren & gebruikte hardware, volledig getest.',
+        customTitle: 'Maatwerk (Kan Upcycled Delen Bevatten)',
+        customDesc: 'FPV drones & Li-Ion accu’s op maat uit Eindhoven — kan op de werkbank geteste upcycled onderdelen bevatten.',
+      },
       subFilters: {
         allOption: 'Alles',
         itemsCount: 'artikelen',
         clearFilters: 'Wis filters',
+        subcategoryLabel: 'Subcategorie',
         availabilityLabel: 'Voorraad',
         priceLabel: 'Prijs',
         priceUnder50: 'Tot €50',
@@ -1133,6 +1501,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       readyToShip: 'Direct uit voorraad verzonden',
       sku: 'Artikelnummer',
       vatIncluded: 'Incl. 21% BTW',
+      listingTypeLabel: 'Producttype',
+      conditionLabel: 'Conditie',
+      assurance: {
+        retail: 'Fabrieksnieuw retailproduct in originele verpakking met standaard ondersteuning.',
+        resale_opened: 'Geopende verpakking — artikel is ongebruikt en getest op onze werkbank in Eindhoven.',
+        resale_used: 'Gebruikt resale-product — grondig nagekeken, gereinigd en getest in Eindhoven.',
+        custom: 'Maatwerk uit onze werkplaats in Eindhoven — gekalibreerd en getest; kan op de werkbank geteste upcycled onderdelen bevatten.',
+      },
     },
     configurator: {
       sectionTitle: 'Maatwerk Bouwstudio (Op Aanvraag)',
@@ -1190,13 +1566,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
         flatLabel: 'Plat',
         tallLabel: 'Vierkant',
         gridColumnsLabel: 'breed ×',
+        gridShapeLabel: 'Rechthoekig Raster',
+        triangleShapeLabel: 'Driehoekig',
+        triangleUnavailableHint: 'Driehoekige vorm vereist 3, 6, 10, 15, 21, 28 of 36 cellen (bijv. 3S1P, 6S1P, 3S2P).',
+        triangleLabel: 'Driehoek',
         legendPosUp: '+ Boven',
         legendNegUp: '− Boven',
         legendParallel: 'Parallelle strip (P)',
         legendSeriesTop: 'Serielas (boven)',
         legendSeriesBottom: 'Serielas (onder)',
-        connector: '06. Aansluitkabel & Stekker',
-        protection: '07. BMS & Temperatuursensor',
+        connector: '06. Stekkertype',
+        wireGauge: '07. Kabeldikte (AWG)',
+        protection: '08. BMS & Temperatuursensor',
         packNotes: 'Accunotities (Kabellengte, kleur krimpfolie, JST-volgorde)',
         packNotesPlaceholder: 'Bijv.: 140mm siliconenkabel, matzwarte krimpfolie, 10k NTC sensor...',
         summaryTitle: 'Elektrische & Massa Samenvatting',
@@ -1212,7 +1593,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         addPack: 'Maatwerk Accu Toevoegen',
         requestQuote: 'Zakelijke / Batch Offerte',
         customPackTitle: 'Maatwerk Li-Ion Accu',
-        ampWarning: 'Continue stroom overschrijdt XT30-limiet (30A). Kies bij voorkeur XT60 of XT90-S.',
+        ampWarning: 'Continue stroom overschrijdt de limiet van de gekozen stekker. Kies een zwaardere stekker.',
+        wireAmpWarning: 'Continue stroom overschrijdt de limiet van de gekozen kabeldikte. Kies een dikkere AWG-draad.',
         voltageWarning: 'Pakket boven 6S (25,2V). Controleer spanningslimieten van uw ESC en BMS.',
       },
     },
@@ -1296,6 +1678,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       searchPlaceholder: 'Filter op artikelnummer of naam...',
       colProduct: 'Product',
       colCategory: 'Categorie',
+      colOrigin: 'Type / Conditie',
       colStatus: 'Voorraad',
       colPrice: 'Prijs',
       colActions: 'Acties',
@@ -1307,9 +1690,46 @@ export const dictionaries: Record<Locale, Dictionary> = {
       modalEditTitle: 'Productkaart Bewerken',
       skuLabel: 'Artikelnummer (SKU)',
       categoryLabel: 'Categorie',
+      subcategoryLabel: 'Subcategorie',
+      subcategoryNone: 'Geen subcategorie',
+      listingTypeLabel: 'Producttype',
+      conditionLabel: 'Conditie',
+      retailAlwaysNewHint: 'Retailproducten zijn altijd fabrieksnieuw.',
+      resaleConditionLabel: 'Resale Conditie',
+      customUpcycledHint: 'Bij maatwerk wordt automatisch aan klanten vermeld dat geteste upcycled onderdelen gebruikt kunnen worden.',
       stockLabel: 'Beschikbaarheid',
       leadTimeLabel: 'Levertijd (dagen)',
       priceLabel: 'Basisprijs (€)',
+      addNewShort: 'Nieuw',
+      newCategoryEnPlaceholder: 'Categorienaam (EN)',
+      newCategoryNlPlaceholder: 'Categorienaam (NL, optioneel)',
+      newSubcategoryEnPlaceholder: 'Subcategorie (EN)',
+      newSubcategoryNlPlaceholder: 'Subcategorie (NL, optioneel)',
+      newStatusEnPlaceholder: 'Statuslabel (EN)',
+      newStatusNlPlaceholder: 'Statuslabel (NL, optioneel)',
+      statusToneLabel: 'Kleurstijl',
+      statusTones: {
+        green: 'Groen (Op voorraad)',
+        amber: 'Oranje (Bouw / Beperkt)',
+        red: 'Rood (Niet leverbaar)',
+        blue: 'Blauw (Pre-order)',
+        neutral: 'Neutraal',
+      },
+      createItem: 'Toevoegen',
+      saveItem: 'Opslaan',
+      editCategoryTitle: 'Categorie Bewerken',
+      editSubcategoryTitle: 'Subcategorie Bewerken',
+      manageTaxonomyButton: 'Categorieën & Statussen',
+      taxonomyPanelTitle: 'Categorieën, Subcategorieën & Voorraadstatussen',
+      taxonomyPanelSubtitle: 'Voeg eigen hoofdcategorieën, subcategorieën en beschikbaarheidsstatussen toe of verwijder maatwerkopties.',
+      categoriesListTitle: 'Categorieën & Subcategorieën',
+      subcategoriesForLabel: 'Subcategorieën',
+      statusesListTitle: 'Voorraadstatussen',
+      builtInTag: 'Standaard',
+      discardTitle: 'Ingevoerde gegevens weggooien?',
+      discardBody: 'U heeft niet-opgeslagen gegevens in deze productkaart. Als u nu sluit gaan de ingevulde waarden verloren.',
+      keepEditing: 'Verder Bewerken',
+      discardConfirm: 'Waarden Weggooien',
       nameEnLabel: 'Productnaam (EN)',
       nameNlLabel: 'Productnaam (NL)',
       shortSpecEnLabel: 'Kaart Specificatie (EN)',
@@ -1346,6 +1766,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
       flightMultiplierLabel: 'Efficiëntie Factor',
       saveProduct: 'Productkaart Opslaan',
       emptyState: 'Geen producten gevonden voor deze zoekopdracht.',
+      reelCurationTitle: 'Homepagina Carrousels',
+      reelCurationHint: 'Bepaal of dit product verschijnt in de Populaire of Nieuwste productenreeks op de homepagina.',
+      pinPopularLabel: 'Tonen in Populaire Producten',
+      pinNewestLabel: 'Uitlichten in Nieuwste Producten',
     },
     tools: {
       pageTitle: 'DIY Werkbank Rekenhulp',
@@ -1393,6 +1817,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
         stackBrick: 'Compact Blok (2+ rijen)',
         stackFlat: 'Enkele Laag Plat',
         stackInline: 'Lange Staafvorm',
+        stackTriangle: 'Driehoekige Bundel (3, 6, 10… cellen)',
+        triangleUnavailableHint: 'Driehoek vereist 3, 6, 10, 15, 21, 28 of 36 cellen (bijv. 3S1P, 6S1P, 3S2P).',
+        triangleLabel: 'Driehoek',
         spacerLabel: 'Isolatie / Celhouders',
         spacerBare: 'Kapton + Vispapier (+1,5 mm)',
         spacerHolders: 'Kunststof Celhouders (+2,5 mm/cel)',

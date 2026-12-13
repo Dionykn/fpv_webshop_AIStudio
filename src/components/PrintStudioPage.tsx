@@ -1,23 +1,31 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Copy,
   FileUp,
+  Pencil,
+  Plus,
   RotateCcw,
   ShoppingBag,
   Sliders,
+  Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { Dictionary } from '../i18n';
 import { CartItem, Locale } from '../types';
+import { useEditMode } from '../utils/inlineEditor';
+import { DiscardConfirmDialog } from './DiscardConfirmDialog';
 import { EditableText } from './EditableText';
 import { PrintViewport3D } from './PrintViewport3D';
 import {
   analyzeModelGeometry,
   calculatePrintQuote,
   createSampleModelGroup,
+  FilamentColorSpec,
   FILAMENT_COLORS,
   formatPrintDuration,
   INFILL_STEPS,
@@ -26,6 +34,7 @@ import {
   parseUploaded3DFile,
   PRINT_MATERIALS,
   PrintMaterialId,
+  PrintMaterialSpec,
   PrintParameters,
   RECOMMENDED_PRINT_PARAMS,
   SampleModelId,
@@ -41,13 +50,13 @@ interface PrintStudioPageProps {
   onOpenCart: () => void;
 }
 
-const LAYER_HEIGHTS: LayerHeightMm[] = [0.12, 0.16, 0.2, 0.28];
+const DEFAULT_LAYER_HEIGHTS: LayerHeightMm[] = [0.12, 0.16, 0.2, 0.28];
 const INFILL_PATTERNS: Array<{ id: InfillPattern; label: string }> = [
   { id: 'gyroid', label: 'Gyroid' },
   { id: 'grid', label: 'Grid' },
   { id: 'cubic', label: 'Cubic' },
 ];
-const WALL_LOOPS = [2, 3, 5];
+const DEFAULT_WALL_LOOPS = [2, 3, 5];
 
 export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
   locale,
@@ -56,6 +65,7 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
   onAddToCart,
   onOpenCart,
 }) => {
+  const { isEditMode, overrides, updateConfiguratorOverrides } = useEditMode();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [modelGroup, setModelGroup] = useState<THREE.Group | null>(null);
@@ -78,15 +88,82 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [justAdded, setJustAdded] = useState(false);
 
-  const selectedMaterial = useMemo(
-    () => PRINT_MATERIALS.find((m) => m.id === params.materialId) ?? PRINT_MATERIALS[0],
-    [params.materialId]
+  // Edit mode UI state for 3D Print options
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [addingLayerHeight, setAddingLayerHeight] = useState(false);
+  const [newLayerHeightVal, setNewLayerHeightVal] = useState('');
+  const [addingWallLoop, setAddingWallLoop] = useState(false);
+  const [newWallLoopVal, setNewWallLoopVal] = useState('');
+  const [editingMaterial, setEditingMaterial] = useState<{
+    mode: 'add' | 'edit';
+    spec: PrintMaterialSpec;
+  } | null>(null);
+  const [editingColor, setEditingColor] = useState<{
+    mode: 'add' | 'edit';
+    spec: FilamentColorSpec;
+    enableOnAllMaterials: boolean;
+  } | null>(null);
+  const [discardTarget, setDiscardTarget] = useState<'material' | 'color' | null>(null);
+
+  useEffect(() => {
+    if (!editingMaterial && !editingColor) {
+      setDiscardTarget(null);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !discardTarget) {
+        e.preventDefault();
+        setDiscardTarget(editingMaterial ? 'material' : 'color');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingMaterial, editingColor, discardTarget]);
+
+  const effectiveMaterials = useMemo(
+    () =>
+      overrides.configurator?.printMaterials && overrides.configurator.printMaterials.length > 0
+        ? overrides.configurator.printMaterials
+        : PRINT_MATERIALS,
+    [overrides.configurator?.printMaterials]
   );
 
-  const availableColors = useMemo(
-    () => FILAMENT_COLORS.filter((c) => selectedMaterial.availableColorIds.includes(c.id)),
-    [selectedMaterial]
+  const effectiveColors = useMemo(
+    () =>
+      overrides.configurator?.printColors && overrides.configurator.printColors.length > 0
+        ? overrides.configurator.printColors
+        : FILAMENT_COLORS,
+    [overrides.configurator?.printColors]
   );
+
+  const effectiveLayerHeights = useMemo(
+    () =>
+      overrides.configurator?.printLayerHeights &&
+      overrides.configurator.printLayerHeights.length > 0
+        ? overrides.configurator.printLayerHeights
+        : DEFAULT_LAYER_HEIGHTS,
+    [overrides.configurator?.printLayerHeights]
+  );
+
+  const effectiveWallLoops = useMemo(
+    () =>
+      overrides.configurator?.printWallLoops && overrides.configurator.printWallLoops.length > 0
+        ? overrides.configurator.printWallLoops
+        : DEFAULT_WALL_LOOPS,
+    [overrides.configurator?.printWallLoops]
+  );
+
+  const selectedMaterial = useMemo(
+    () => effectiveMaterials.find((m) => m.id === params.materialId) ?? effectiveMaterials[0],
+    [effectiveMaterials, params.materialId]
+  );
+
+  const availableColors = useMemo(() => {
+    const matched = effectiveColors.filter((c) =>
+      selectedMaterial.availableColorIds.includes(c.id)
+    );
+    return matched.length > 0 ? matched : effectiveColors;
+  }, [effectiveColors, selectedMaterial]);
 
   const selectedColor = useMemo(
     () => availableColors.find((c) => c.id === params.colorId) ?? availableColors[0],
@@ -97,7 +174,7 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
     if (profileMode === 'recommended') {
       return {
         ...RECOMMENDED_PRINT_PARAMS,
-        materialId: params.materialId,
+        materialId: selectedMaterial.id,
         colorId: selectedColor.id,
         unitScale: params.unitScale,
         scalePct: params.scalePct,
@@ -105,9 +182,10 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
     }
     return {
       ...params,
+      materialId: selectedMaterial.id,
       colorId: selectedColor.id,
     };
-  }, [profileMode, params, selectedColor.id]);
+  }, [profileMode, params, selectedMaterial.id, selectedColor.id]);
 
   // Recompute geometry metrics whenever model, unit scale, scale %, or tilt/roll changes
   const metrics = useMemo(() => {
@@ -122,8 +200,8 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
 
   const quote = useMemo(() => {
     if (!metrics) return null;
-    return calculatePrintQuote(metrics, effectiveParams, quantity, locale);
-  }, [metrics, effectiveParams, quantity, locale]);
+    return calculatePrintQuote(metrics, effectiveParams, quantity, locale, selectedMaterial);
+  }, [metrics, effectiveParams, quantity, locale, selectedMaterial]);
 
   const handleFileUpload = async (file: File) => {
     setIsLoading(true);
@@ -164,20 +242,187 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
   };
 
   const handleSelectMaterial = (materialId: PrintMaterialId) => {
-    const nextMat = PRINT_MATERIALS.find((m) => m.id === materialId) ?? PRINT_MATERIALS[0];
+    const nextMat = effectiveMaterials.find((m) => m.id === materialId) ?? effectiveMaterials[0];
     setParams((prev) => ({
       ...prev,
-      materialId,
+      materialId: nextMat.id,
       colorId: nextMat.availableColorIds.includes(prev.colorId)
         ? prev.colorId
-        : nextMat.availableColorIds[0],
+        : nextMat.availableColorIds[0] ?? effectiveColors[0].id,
     }));
+  };
+
+  const openAddMaterialModal = () => {
+    setEditingMaterial({
+      mode: 'add',
+      spec: {
+        id: `mat-${Date.now().toString(36)}`,
+        name: '',
+        subtitle: { en: '', nl: '' },
+        recommended: false,
+        pricePerCm3: 0.12,
+        densityGcm3: 1.25,
+        speedFactor: 1.0,
+        roughness: 0.4,
+        metalness: 0.03,
+        clearcoat: 0.2,
+        engineeringLeadTime: false,
+        availableColorIds: effectiveColors.map((c) => c.id),
+      },
+    });
+  };
+
+  const handleSaveMaterial = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMaterial) return;
+    const { mode, spec } = editingMaterial;
+    const cleanSpec: PrintMaterialSpec = {
+      ...spec,
+      name: spec.name.trim() || 'Material',
+      subtitle: {
+        en: spec.subtitle.en.trim() || spec.subtitle.nl.trim() || 'Custom filament',
+        nl: spec.subtitle.nl.trim() || spec.subtitle.en.trim() || 'Aangepast filament',
+      },
+      pricePerCm3: Math.max(0.01, Number(spec.pricePerCm3) || 0.1),
+      densityGcm3: Math.max(0.1, Number(spec.densityGcm3) || 1.24),
+      speedFactor: Math.max(0.3, Number(spec.speedFactor) || 1.0),
+      availableColorIds:
+        spec.availableColorIds.length > 0 ? spec.availableColorIds : [effectiveColors[0].id],
+    };
+    const nextList =
+      mode === 'add'
+        ? [...effectiveMaterials, cleanSpec]
+        : effectiveMaterials.map((m) => (m.id === cleanSpec.id ? cleanSpec : m));
+    updateConfiguratorOverrides({ printMaterials: nextList });
+    setParams((prev) => ({ ...prev, materialId: cleanSpec.id }));
+    setEditingMaterial(null);
+  };
+
+  const handleRemoveMaterial = (id: string) => {
+    if (effectiveMaterials.length <= 1) return;
+    const nextList = effectiveMaterials.filter((m) => m.id !== id);
+    updateConfiguratorOverrides({ printMaterials: nextList });
+    if (selectedMaterial.id === id) {
+      setParams((prev) => ({ ...prev, materialId: nextList[0].id }));
+    }
+    setConfirmRemoveId(null);
+  };
+
+  const openAddColorModal = () => {
+    setEditingColor({
+      mode: 'add',
+      spec: {
+        id: `col-${Date.now().toString(36)}`,
+        hex: '#374151',
+        label: { en: '', nl: '' },
+      },
+      enableOnAllMaterials: true,
+    });
+  };
+
+  const handleSaveColor = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingColor) return;
+    const { mode, spec, enableOnAllMaterials } = editingColor;
+    const cleanHex = /^#[0-9A-Fa-f]{6}$/.test(spec.hex) ? spec.hex : '#374151';
+    const cleanColor: FilamentColorSpec = {
+      ...spec,
+      hex: cleanHex,
+      label: {
+        en: spec.label.en.trim() || spec.label.nl.trim() || 'Custom Color',
+        nl: spec.label.nl.trim() || spec.label.en.trim() || 'Aangepaste kleur',
+      },
+    };
+    const nextColors =
+      mode === 'add'
+        ? [...effectiveColors, cleanColor]
+        : effectiveColors.map((c) => (c.id === cleanColor.id ? cleanColor : c));
+
+    const nextMaterials =
+      mode === 'add' && enableOnAllMaterials
+        ? effectiveMaterials.map((m) =>
+            m.availableColorIds.includes(cleanColor.id)
+              ? m
+              : { ...m, availableColorIds: [...m.availableColorIds, cleanColor.id] }
+          )
+        : undefined;
+
+    updateConfiguratorOverrides({
+      printColors: nextColors,
+      ...(nextMaterials ? { printMaterials: nextMaterials } : {}),
+    });
+    setParams((prev) => ({ ...prev, colorId: cleanColor.id }));
+    setEditingColor(null);
+  };
+
+  const handleRemoveColor = (id: string) => {
+    if (effectiveColors.length <= 1) return;
+    const nextColors = effectiveColors.filter((c) => c.id !== id);
+    const nextMaterials = effectiveMaterials.map((m) => {
+      const filtered = m.availableColorIds.filter((cid) => cid !== id);
+      return {
+        ...m,
+        availableColorIds: filtered.length > 0 ? filtered : [nextColors[0].id],
+      };
+    });
+    updateConfiguratorOverrides({
+      printColors: nextColors,
+      printMaterials: nextMaterials,
+    });
+    if (selectedColor.id === id) {
+      setParams((prev) => ({ ...prev, colorId: nextColors[0].id }));
+    }
+    setConfirmRemoveId(null);
+  };
+
+  const handleAddLayerHeight = () => {
+    const val = Math.round(Number(newLayerHeightVal) * 100) / 100;
+    if (!Number.isFinite(val) || val < 0.05 || val > 1.2) return;
+    if (!effectiveLayerHeights.includes(val)) {
+      const next = [...effectiveLayerHeights, val].sort((a, b) => a - b);
+      updateConfiguratorOverrides({ printLayerHeights: next });
+    }
+    setParams((prev) => ({ ...prev, layerHeightMm: val }));
+    setNewLayerHeightVal('');
+    setAddingLayerHeight(false);
+  };
+
+  const handleRemoveLayerHeight = (lh: number) => {
+    if (effectiveLayerHeights.length <= 1) return;
+    const next = effectiveLayerHeights.filter((v) => v !== lh);
+    updateConfiguratorOverrides({ printLayerHeights: next });
+    if (params.layerHeightMm === lh) {
+      setParams((prev) => ({ ...prev, layerHeightMm: next[0] }));
+    }
+  };
+
+  const handleAddWallLoop = () => {
+    const val = Math.round(Number(newWallLoopVal));
+    if (!Number.isInteger(val) || val < 1 || val > 20) return;
+    if (!effectiveWallLoops.includes(val)) {
+      const next = [...effectiveWallLoops, val].sort((a, b) => a - b);
+      updateConfiguratorOverrides({ printWallLoops: next });
+    }
+    setParams((prev) => ({ ...prev, wallLoops: val }));
+    setNewWallLoopVal('');
+    setAddingWallLoop(false);
+  };
+
+  const handleRemoveWallLoop = (w: number) => {
+    if (effectiveWallLoops.length <= 1) return;
+    const next = effectiveWallLoops.filter((v) => v !== w);
+    updateConfiguratorOverrides({ printWallLoops: next });
+    if (params.wallLoops === w) {
+      setParams((prev) => ({ ...prev, wallLoops: next[0] }));
+    }
   };
 
   const handleResetRecommended = () => {
     setProfileMode('recommended');
     setParams((prev) => ({
       ...RECOMMENDED_PRINT_PARAMS,
+      materialId: effectiveMaterials[0].id,
+      colorId: effectiveColors[0].id,
       unitScale: prev.unitScale,
       scalePct: prev.scalePct,
     }));
@@ -387,7 +632,9 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
               fileName={fileName}
               metrics={metrics}
               materialId={effectiveParams.materialId}
+              materialSpec={selectedMaterial}
               colorId={effectiveParams.colorId}
+              colorHex={selectedColor.hex}
               unitScale={effectiveParams.unitScale}
               scalePct={effectiveParams.scalePct}
               rotationDeg={rotationDeg}
@@ -400,9 +647,12 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
             {modelGroup && (
               <div className="bg-[#FFFFFF] dark:bg-[#181A1D] border border-[#D8D8D2] dark:border-[#2B2F36] rounded-xl p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                    {t.print3d.orientationLabel}
-                  </h2>
+                  <EditableText
+                    as="h2"
+                    editKey="print3d.orientationLabel"
+                    value={t.print3d.orientationLabel}
+                    className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                  />
                   {(rotationDeg.x !== 0 || rotationDeg.z !== 0) && (
                     <button
                       type="button"
@@ -575,7 +825,11 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <label className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                    {t.print3d.presetModeLabel}
+                    <EditableText
+                      as="span"
+                      editKey="print3d.presetModeLabel"
+                      value={t.print3d.presetModeLabel}
+                    />
                   </label>
                   {profileMode === 'custom' && (
                     <button
@@ -630,45 +884,126 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
 
               {/* 02. Material & Filament */}
               <div>
-                <div className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5] mb-2.5">
-                  {t.print3d.materialLabel}
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <EditableText
+                    as="h2"
+                    editKey="print3d.materialLabel"
+                    value={t.print3d.materialLabel}
+                    className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                  {isEditMode && (
+                    <button
+                      type="button"
+                      onClick={openAddMaterialModal}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md border border-dashed border-[#D94E1F] text-[#D94E1F] hover:bg-[#FFF8F5] dark:hover:bg-[#241A17] cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>{locale === 'nl' ? 'Toevoegen' : 'Add Material'}</span>
+                    </button>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  {PRINT_MATERIALS.map((mat) => {
+                  {effectiveMaterials.map((mat) => {
                     const active = effectiveParams.materialId === mat.id;
+                    const confirmKey = `mat:${mat.id}`;
                     return (
-                      <button
+                      <div
                         key={mat.id}
-                        type="button"
-                        onClick={() => handleSelectMaterial(mat.id)}
-                        className={`w-full p-3 rounded-lg border text-left transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+                        className={`w-full rounded-lg border transition-colors ${
                           active
                             ? 'border-[#D94E1F] ring-1 ring-[#D94E1F] bg-[#FFFDFB] dark:bg-[#241A17]'
                             : 'border-[#D8D8D2] dark:border-[#2B2F36] hover:border-[#9CA3AF] dark:hover:border-[#4B5563]'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                            <span>{mat.name}</span>
-                            {mat.recommended && (
-                              <>
-                                <span className="text-[#737780]" aria-hidden="true">
-                                  ·
-                                </span>
-                                <span className="text-[#D94E1F] font-medium">
-                                  {t.print3d.recommendedBadge}
-                                </span>
-                              </>
-                            )}
+                        <button
+                          type="button"
+                          onClick={() => handleSelectMaterial(mat.id)}
+                          className="w-full p-3 text-left cursor-pointer flex items-start justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-xs font-semibold text-[#111214] dark:text-[#F2F3F5]">
+                              <span>{mat.name}</span>
+                              {mat.recommended && (
+                                <>
+                                  <span className="text-[#737780]" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  <span className="text-[#D94E1F] font-medium">
+                                    {t.print3d.recommendedBadge}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-[#4B4E54] dark:text-[#A4A8B0]">
+                              {mat.subtitle[locale]}
+                            </div>
                           </div>
-                          <div className="mt-0.5 text-[11px] text-[#4B4E54] dark:text-[#A4A8B0]">
-                            {mat.subtitle[locale]}
+                          <span className="font-mono text-xs text-[#4B4E54] dark:text-[#A4A8B0] tabular-nums shrink-0">
+                            €{mat.pricePerCm3.toFixed(2)}/cm³
+                          </span>
+                        </button>
+
+                        {isEditMode && (
+                          <div className="px-3 pb-2.5 pt-1.5 border-t border-[#ECECE8] dark:border-[#24272D] flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingMaterial({
+                                  mode: 'add',
+                                  spec: {
+                                    ...mat,
+                                    id: `mat-${Date.now().toString(36)}`,
+                                    name: `${mat.name} (Copy)`,
+                                    recommended: false,
+                                    subtitle: { ...mat.subtitle },
+                                    availableColorIds: [...mat.availableColorIds],
+                                  },
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0] hover:border-[#D94E1F] hover:text-[#D94E1F] cursor-pointer"
+                            >
+                              <Copy className="w-2.5 h-2.5" />
+                              <span>{locale === 'nl' ? 'Dupliceer' : 'Duplicate'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingMaterial({
+                                  mode: 'edit',
+                                  spec: {
+                                    ...mat,
+                                    subtitle: { ...mat.subtitle },
+                                    availableColorIds: [...mat.availableColorIds],
+                                  },
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0] hover:border-[#111214] dark:hover:border-[#F2F3F5] hover:text-[#111214] dark:hover:text-[#F2F3F5] cursor-pointer"
+                            >
+                              <Pencil className="w-2.5 h-2.5" />
+                              <span>{locale === 'nl' ? 'Bewerken' : 'Edit'}</span>
+                            </button>
+                            {effectiveMaterials.length > 1 &&
+                              (confirmRemoveId === confirmKey ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveMaterial(mat.id)}
+                                  className="px-2 py-0.5 text-[11px] font-semibold rounded bg-[#B91C1C] text-[#FFFFFF] cursor-pointer"
+                                >
+                                  {locale === 'nl' ? 'Bevestig?' : 'Confirm?'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveId(confirmKey)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border border-[#D8D8D2] dark:border-[#2B2F36] text-[#B91C1C] dark:text-[#F87171] hover:border-[#B91C1C] cursor-pointer"
+                                >
+                                  <Trash2 className="w-2.5 h-2.5" />
+                                  <span>{locale === 'nl' ? 'Verwijder' : 'Remove'}</span>
+                                </button>
+                              ))}
                           </div>
-                        </div>
-                        <span className="font-mono text-xs text-[#4B4E54] dark:text-[#A4A8B0] tabular-nums shrink-0">
-                          €{mat.pricePerCm3.toFixed(2)}/cm³
-                        </span>
-                      </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -676,34 +1011,115 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
 
               {/* 03. Filament Color */}
               <div>
-                <div className="flex items-center justify-between text-sm font-semibold text-[#111214] dark:text-[#F2F3F5] mb-2.5">
-                  <span>{t.print3d.colorLabel}</span>
-                  <span className="text-xs font-normal text-[#4B4E54] dark:text-[#A4A8B0]">
-                    {selectedColor.label[locale]}
-                  </span>
+                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[#111214] dark:text-[#F2F3F5] mb-2.5">
+                  <EditableText
+                    as="h2"
+                    editKey="print3d.colorLabel"
+                    value={t.print3d.colorLabel}
+                  />
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-normal text-[#4B4E54] dark:text-[#A4A8B0]">
+                      {selectedColor.label[locale]}
+                    </span>
+                    {isEditMode && (
+                      <button
+                        type="button"
+                        onClick={openAddColorModal}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md border border-dashed border-[#D94E1F] text-[#D94E1F] hover:bg-[#FFF8F5] dark:hover:bg-[#241A17] cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{locale === 'nl' ? 'Kleur' : 'Add'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {availableColors.map((col) => {
+                  {(isEditMode ? effectiveColors : availableColors).map((col) => {
                     const active = selectedColor.id === col.id;
+                    const enabledOnMat = selectedMaterial.availableColorIds.includes(col.id);
+                    const confirmKey = `col:${col.id}`;
                     return (
-                      <button
+                      <div
                         key={col.id}
-                        type="button"
-                        onClick={() => setParams((p) => ({ ...p, colorId: col.id }))}
-                        aria-label={col.label[locale]}
-                        title={col.label[locale]}
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                        className={`inline-flex items-center rounded-lg border transition-colors ${
                           active
                             ? 'border-[#D94E1F] ring-1 ring-[#D94E1F] text-[#111214] dark:text-[#F2F3F5] bg-[#FFFDFB] dark:bg-[#241A17]'
                             : 'border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0] hover:border-[#9CA3AF]'
-                        }`}
+                        } ${isEditMode && !enabledOnMat ? 'opacity-55' : ''}`}
                       >
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
-                          style={{ backgroundColor: col.hex }}
-                        />
-                        <span className="whitespace-nowrap">{col.label[locale]}</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setParams((p) => ({ ...p, colorId: col.id }))}
+                          aria-label={col.label[locale]}
+                          title={col.label[locale]}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                        >
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                            style={{ backgroundColor: col.hex }}
+                          />
+                          <span className="whitespace-nowrap">{col.label[locale]}</span>
+                        </button>
+                        {isEditMode && (
+                          <div className="flex items-center gap-0.5 pr-1.5 border-l border-[#ECECE8] dark:border-[#24272D] pl-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingColor({
+                                  mode: 'add',
+                                  spec: {
+                                    ...col,
+                                    id: `col-${Date.now().toString(36)}`,
+                                    label: {
+                                      en: `${col.label.en} (Copy)`,
+                                      nl: `${col.label.nl || col.label.en} (Kopie)`,
+                                    },
+                                  },
+                                  enableOnAllMaterials: false,
+                                })
+                              }
+                              aria-label={locale === 'nl' ? 'Kleur dupliceren' : 'Duplicate color'}
+                              title={locale === 'nl' ? 'Dupliceren' : 'Duplicate'}
+                              className="p-1 text-[#737780] hover:text-[#D94E1F] cursor-pointer"
+                            >
+                              <Copy className="w-2.5 h-2.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingColor({
+                                  mode: 'edit',
+                                  spec: { ...col, label: { ...col.label } },
+                                  enableOnAllMaterials: false,
+                                })
+                              }
+                              aria-label="Edit color"
+                              className="p-1 text-[#737780] hover:text-[#111214] dark:hover:text-[#F2F3F5] cursor-pointer"
+                            >
+                              <Pencil className="w-2.5 h-2.5" />
+                            </button>
+                            {effectiveColors.length > 1 &&
+                              (confirmRemoveId === confirmKey ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveColor(col.id)}
+                                  className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-[#B91C1C] text-[#FFFFFF] cursor-pointer"
+                                >
+                                  {locale === 'nl' ? 'Ja' : 'Yes'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveId(confirmKey)}
+                                  aria-label="Remove color"
+                                  className="p-1 text-[#B91C1C] dark:text-[#F87171] hover:opacity-80 cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -714,25 +1130,83 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
                 <div className="space-y-5 pt-4 border-t border-[#ECECE8] dark:border-[#24272D]">
                   {/* 04. Layer Height */}
                   <div>
-                    <div className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5] mb-2">
-                      {t.print3d.layerHeightLabel}
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <EditableText
+                        as="h2"
+                        editKey="print3d.layerHeightLabel"
+                        value={t.print3d.layerHeightLabel}
+                        className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                      />
+                      {isEditMode && (
+                        addingLayerHeight ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              step="0.02"
+                              min="0.05"
+                              max="1.2"
+                              value={newLayerHeightVal}
+                              onChange={(e) => setNewLayerHeightVal(e.target.value)}
+                              placeholder="0.24"
+                              className="w-16 px-1.5 py-0.5 text-xs font-mono border border-[#D8D8D2] dark:border-[#2B2F36] rounded bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddLayerHeight}
+                              className="px-2 py-0.5 text-[11px] font-medium bg-[#D94E1F] text-[#FFFFFF] rounded cursor-pointer"
+                            >
+                              {locale === 'nl' ? 'Opslaan' : 'Add'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAddingLayerHeight(false)}
+                              className="p-0.5 text-[#737780] hover:text-[#111214] cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setAddingLayerHeight(true)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md border border-dashed border-[#D94E1F] text-[#D94E1F] hover:bg-[#FFF8F5] dark:hover:bg-[#241A17] cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>{locale === 'nl' ? 'Laag' : 'Add'}</span>
+                          </button>
+                        )
+                      )}
                     </div>
                     <div className="grid grid-cols-4 gap-2">
-                      {LAYER_HEIGHTS.map((lh) => {
+                      {effectiveLayerHeights.map((lh) => {
                         const active = params.layerHeightMm === lh;
                         return (
-                          <button
+                          <div
                             key={lh}
-                            type="button"
-                            onClick={() => setParams((p) => ({ ...p, layerHeightMm: lh }))}
-                            className={`py-2 px-2 rounded-lg border font-mono text-xs transition-colors cursor-pointer ${
+                            className={`flex items-center rounded-lg border transition-colors ${
                               active
                                 ? 'border-[#D94E1F] ring-1 ring-[#D94E1F] bg-[#FFFDFB] dark:bg-[#241A17] text-[#111214] dark:text-[#F2F3F5] font-semibold'
                                 : 'border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0]'
                             }`}
                           >
-                            {lh.toFixed(2)} mm
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => setParams((p) => ({ ...p, layerHeightMm: lh }))}
+                              className="flex-1 py-2 px-1.5 font-mono text-xs cursor-pointer text-center"
+                            >
+                              {lh.toFixed(2)} mm
+                            </button>
+                            {isEditMode && effectiveLayerHeights.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveLayerHeight(lh)}
+                                aria-label="Remove layer height"
+                                className="pr-1.5 text-[#B91C1C] dark:text-[#F87171] hover:opacity-80 cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
@@ -741,7 +1215,13 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
                   {/* 05. Infill Density (1% steps to 25%, then 5% steps to 100%) & Pattern */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                      <label htmlFor="infill-density-slider">{t.print3d.infillLabel}</label>
+                      <label htmlFor="infill-density-slider">
+                        <EditableText
+                          as="span"
+                          editKey="print3d.infillLabel"
+                          value={t.print3d.infillLabel}
+                        />
+                      </label>
                       <span className="font-mono text-xs text-[#D94E1F] tabular-nums">
                         {params.infillPct}%
                       </span>
@@ -806,32 +1286,92 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
 
                   {/* 06. Wall Loops */}
                   <div>
-                    <div className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5] mb-2">
-                      {t.print3d.wallsLabel}
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <EditableText
+                        as="h2"
+                        editKey="print3d.wallsLabel"
+                        value={t.print3d.wallsLabel}
+                        className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                      />
+                      {isEditMode && (
+                        addingWallLoop ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min="1"
+                              max="20"
+                              value={newWallLoopVal}
+                              onChange={(e) => setNewWallLoopVal(e.target.value)}
+                              placeholder="4"
+                              className="w-14 px-1.5 py-0.5 text-xs font-mono border border-[#D8D8D2] dark:border-[#2B2F36] rounded bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddWallLoop}
+                              className="px-2 py-0.5 text-[11px] font-medium bg-[#D94E1F] text-[#FFFFFF] rounded cursor-pointer"
+                            >
+                              {locale === 'nl' ? 'Opslaan' : 'Add'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAddingWallLoop(false)}
+                              className="p-0.5 text-[#737780] hover:text-[#111214] cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setAddingWallLoop(true)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md border border-dashed border-[#D94E1F] text-[#D94E1F] hover:bg-[#FFF8F5] dark:hover:bg-[#241A17] cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>{locale === 'nl' ? 'Wand' : 'Add'}</span>
+                          </button>
+                        )
+                      )}
                     </div>
                     <div className="grid grid-cols-3 gap-2">
-                      {WALL_LOOPS.map((w) => (
-                        <button
+                      {effectiveWallLoops.map((w) => (
+                        <div
                           key={w}
-                          type="button"
-                          onClick={() => setParams((p) => ({ ...p, wallLoops: w }))}
-                          className={`py-2 px-2 rounded-lg border font-mono text-xs transition-colors cursor-pointer ${
+                          className={`flex items-center rounded-lg border transition-colors ${
                             params.wallLoops === w
                               ? 'border-[#D94E1F] ring-1 ring-[#D94E1F] bg-[#FFFDFB] dark:bg-[#241A17] text-[#111214] dark:text-[#F2F3F5] font-semibold'
                               : 'border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0]'
                           }`}
                         >
-                          {w}× walls
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => setParams((p) => ({ ...p, wallLoops: w }))}
+                            className="flex-1 py-2 px-2 font-mono text-xs cursor-pointer text-center"
+                          >
+                            {w}× walls
+                          </button>
+                          {isEditMode && effectiveWallLoops.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveWallLoop(w)}
+                              aria-label="Remove wall loop option"
+                              className="pr-2 text-[#B91C1C] dark:text-[#F87171] hover:opacity-80 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
                       ))}
                     </div>
                   </div>
 
                   {/* 07. Supports */}
                   <div>
-                    <div className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5] mb-2">
-                      {t.print3d.supportsLabel}
-                    </div>
+                    <EditableText
+                      as="h2"
+                      editKey="print3d.supportsLabel"
+                      value={t.print3d.supportsLabel}
+                      className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5] mb-2"
+                    />
                     <div className="grid grid-cols-3 gap-2">
                       {(
                         [
@@ -860,9 +1400,12 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
 
               {/* 08. Units, Scale & Quantity */}
               <div className="pt-4 border-t border-[#ECECE8] dark:border-[#24272D] space-y-4">
-                <div className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                  {t.print3d.unitsScaleLabel}
-                </div>
+                <EditableText
+                  as="h2"
+                  editKey="print3d.unitsScaleLabel"
+                  value={t.print3d.unitsScaleLabel}
+                  className="text-sm font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                />
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
@@ -963,7 +1506,11 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
               {/* Workshop Notes */}
               <div>
                 <label className="block text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-1.5">
-                  {t.print3d.notesLabel}
+                  <EditableText
+                    as="span"
+                    editKey="print3d.notesLabel"
+                    value={t.print3d.notesLabel}
+                  />
                 </label>
                 <textarea
                   rows={2}
@@ -977,9 +1524,12 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
 
             {/* Quote & Add to Cart Summary */}
             <div className="bg-[#FFFFFF] dark:bg-[#181A1D] border border-[#D8D8D2] dark:border-[#2B2F36] rounded-xl p-6 space-y-4">
-              <h2 className="text-base font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                {t.print3d.summaryTitle}
-              </h2>
+              <EditableText
+                as="h2"
+                editKey="print3d.summaryTitle"
+                value={t.print3d.summaryTitle}
+                className="text-base font-semibold text-[#111214] dark:text-[#F2F3F5]"
+              />
 
               <dl className="space-y-2 text-xs">
                 <div className="flex items-center justify-between text-[#4B4E54] dark:text-[#A4A8B0]">
@@ -1071,6 +1621,437 @@ export const PrintStudioPage: React.FC<PrintStudioPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Material Editor Modal */}
+      {editingMaterial && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          onClick={() => setDiscardTarget('material')}
+        >
+          <div
+            className="w-full max-w-md bg-[#FFFFFF] dark:bg-[#181A1D] border border-[#D8D8D2] dark:border-[#2B2F36] rounded-xl shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#ECECE8] dark:border-[#24272D] flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[#111214] dark:text-[#F2F3F5]">
+                {editingMaterial.mode === 'add'
+                  ? locale === 'nl'
+                    ? 'Nieuw printmateriaal'
+                    : 'Add Print Material'
+                  : locale === 'nl'
+                  ? 'Printmateriaal bewerken'
+                  : 'Edit Print Material'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDiscardTarget('material')}
+                className="p-1 text-[#737780] hover:text-[#111214] dark:hover:text-[#F2F3F5] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveMaterial} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+              <div>
+                <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                  {locale === 'nl' ? 'Naam' : 'Material Name'} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingMaterial.spec.name}
+                  onChange={(e) =>
+                    setEditingMaterial((prev) =>
+                      prev ? { ...prev, spec: { ...prev.spec, name: e.target.value } } : null
+                    )
+                  }
+                  placeholder="PETG-CF"
+                  className="w-full px-3 py-2 text-xs border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                    {locale === 'nl' ? 'Ondertitel (EN)' : 'Subtitle (EN)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={editingMaterial.spec.subtitle.en}
+                    onChange={(e) =>
+                      setEditingMaterial((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              spec: {
+                                ...prev.spec,
+                                subtitle: { ...prev.spec.subtitle, en: e.target.value },
+                              },
+                            }
+                          : null
+                      )
+                    }
+                    className="w-full px-3 py-2 text-xs border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                    {locale === 'nl' ? 'Ondertitel (NL)' : 'Subtitle (NL)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={editingMaterial.spec.subtitle.nl}
+                    onChange={(e) =>
+                      setEditingMaterial((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              spec: {
+                                ...prev.spec,
+                                subtitle: { ...prev.spec.subtitle, nl: e.target.value },
+                              },
+                            }
+                          : null
+                      )
+                    }
+                    className="w-full px-3 py-2 text-xs border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                    €/cm³
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={editingMaterial.spec.pricePerCm3}
+                    onChange={(e) =>
+                      setEditingMaterial((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              spec: { ...prev.spec, pricePerCm3: Number(e.target.value) },
+                            }
+                          : null
+                      )
+                    }
+                    className="w-full px-2.5 py-2 text-xs font-mono border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                    g/cm³
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.1"
+                    required
+                    value={editingMaterial.spec.densityGcm3}
+                    onChange={(e) =>
+                      setEditingMaterial((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              spec: { ...prev.spec, densityGcm3: Number(e.target.value) },
+                            }
+                          : null
+                      )
+                    }
+                    className="w-full px-2.5 py-2 text-xs font-mono border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                    {locale === 'nl' ? 'Tijdfactor' : 'Speed Factor'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.3"
+                    required
+                    value={editingMaterial.spec.speedFactor}
+                    onChange={(e) =>
+                      setEditingMaterial((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              spec: { ...prev.spec, speedFactor: Number(e.target.value) },
+                            }
+                          : null
+                      )
+                    }
+                    className="w-full px-2.5 py-2 text-xs font-mono border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1.5">
+                  {locale === 'nl' ? 'Beschikbare kleuren' : 'Available Colors'}
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {effectiveColors.map((col) => {
+                    const checked = editingMaterial.spec.availableColorIds.includes(col.id);
+                    return (
+                      <button
+                        key={col.id}
+                        type="button"
+                        onClick={() =>
+                          setEditingMaterial((prev) => {
+                            if (!prev) return null;
+                            const exists = prev.spec.availableColorIds.includes(col.id);
+                            const nextIds = exists
+                              ? prev.spec.availableColorIds.filter((id) => id !== col.id)
+                              : [...prev.spec.availableColorIds, col.id];
+                            return {
+                              ...prev,
+                              spec: {
+                                ...prev.spec,
+                                availableColorIds: nextIds.length > 0 ? nextIds : [col.id],
+                              },
+                            };
+                          })
+                        }
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium cursor-pointer ${
+                          checked
+                            ? 'border-[#D94E1F] bg-[#FFF8F5] dark:bg-[#241A17] text-[#111214] dark:text-[#F2F3F5]'
+                            : 'border-[#D8D8D2] dark:border-[#2B2F36] text-[#737780] dark:text-[#8E939D]'
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-black/20"
+                          style={{ backgroundColor: col.hex }}
+                        />
+                        <span>{col.label[locale]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs text-[#111214] dark:text-[#F2F3F5] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingMaterial.spec.recommended)}
+                    onChange={(e) =>
+                      setEditingMaterial((prev) =>
+                        prev
+                          ? { ...prev, spec: { ...prev.spec, recommended: e.target.checked } }
+                          : null
+                      )
+                    }
+                    className="accent-[#D94E1F]"
+                  />
+                  <span>{locale === 'nl' ? 'Aanbevolen badge' : 'Recommended badge'}</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-[#111214] dark:text-[#F2F3F5] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editingMaterial.spec.engineeringLeadTime}
+                    onChange={(e) =>
+                      setEditingMaterial((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              spec: { ...prev.spec, engineeringLeadTime: e.target.checked },
+                            }
+                          : null
+                      )
+                    }
+                    className="accent-[#D94E1F]"
+                  />
+                  <span>{locale === 'nl' ? 'Langere levertijd (3–5d)' : 'Extended lead time (3–5d)'}</span>
+                </label>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDiscardTarget('material')}
+                  className="px-3.5 py-2 text-xs font-medium rounded-lg border border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0] cursor-pointer"
+                >
+                  {locale === 'nl' ? 'Annuleren' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-medium rounded-lg bg-[#D94E1F] text-[#FFFFFF] hover:bg-[#BF4117] cursor-pointer"
+                >
+                  {locale === 'nl' ? 'Opslaan' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Filament Color Editor Modal */}
+      {editingColor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          onClick={() => setDiscardTarget('color')}
+        >
+          <div
+            className="w-full max-w-sm bg-[#FFFFFF] dark:bg-[#181A1D] border border-[#D8D8D2] dark:border-[#2B2F36] rounded-xl shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#ECECE8] dark:border-[#24272D] flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[#111214] dark:text-[#F2F3F5]">
+                {editingColor.mode === 'add'
+                  ? locale === 'nl'
+                    ? 'Nieuwe filamentkleur'
+                    : 'Add Filament Color'
+                  : locale === 'nl'
+                  ? 'Filamentkleur bewerken'
+                  : 'Edit Filament Color'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDiscardTarget('color')}
+                className="p-1 text-[#737780] hover:text-[#111214] dark:hover:text-[#F2F3F5] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveColor} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                  {locale === 'nl' ? 'Kleurcode (Hex)' : 'Color Hex'}
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="color"
+                    value={editingColor.spec.hex}
+                    onChange={(e) =>
+                      setEditingColor((prev) =>
+                        prev
+                          ? { ...prev, spec: { ...prev.spec, hex: e.target.value } }
+                          : null
+                      )
+                    }
+                    className="w-10 h-9 rounded border border-[#D8D8D2] dark:border-[#2B2F36] bg-transparent cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={editingColor.spec.hex}
+                    onChange={(e) =>
+                      setEditingColor((prev) =>
+                        prev
+                          ? { ...prev, spec: { ...prev.spec, hex: e.target.value } }
+                          : null
+                      )
+                    }
+                    className="flex-1 px-3 py-2 text-xs font-mono border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                  {locale === 'nl' ? 'Naam (EN)' : 'Label (EN)'} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingColor.spec.label.en}
+                  onChange={(e) =>
+                    setEditingColor((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            spec: {
+                              ...prev.spec,
+                              label: { ...prev.spec.label, en: e.target.value },
+                            },
+                          }
+                        : null
+                    )
+                  }
+                  placeholder="Carbon Black"
+                  className="w-full px-3 py-2 text-xs border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#4B4E54] dark:text-[#A4A8B0] mb-1">
+                  {locale === 'nl' ? 'Naam (NL)' : 'Label (NL)'}
+                </label>
+                <input
+                  type="text"
+                  value={editingColor.spec.label.nl}
+                  onChange={(e) =>
+                    setEditingColor((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            spec: {
+                              ...prev.spec,
+                              label: { ...prev.spec.label, nl: e.target.value },
+                            },
+                          }
+                        : null
+                    )
+                  }
+                  placeholder="Koolstofzwart"
+                  className="w-full px-3 py-2 text-xs border border-[#D8D8D2] dark:border-[#2B2F36] rounded-lg bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5]"
+                />
+              </div>
+
+              {editingColor.mode === 'add' && (
+                <label className="inline-flex items-center gap-2 text-xs text-[#111214] dark:text-[#F2F3F5] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editingColor.enableOnAllMaterials}
+                    onChange={(e) =>
+                      setEditingColor((prev) =>
+                        prev ? { ...prev, enableOnAllMaterials: e.target.checked } : null
+                      )
+                    }
+                    className="accent-[#D94E1F]"
+                  />
+                  <span>
+                    {locale === 'nl'
+                      ? 'Direct beschikbaar maken voor alle materialen'
+                      : 'Enable on all materials'}
+                  </span>
+                </label>
+              )}
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDiscardTarget('color')}
+                  className="px-3.5 py-2 text-xs font-medium rounded-lg border border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0] cursor-pointer"
+                >
+                  {locale === 'nl' ? 'Annuleren' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-medium rounded-lg bg-[#D94E1F] text-[#FFFFFF] hover:bg-[#BF4117] cursor-pointer"
+                >
+                  {locale === 'nl' ? 'Opslaan' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <DiscardConfirmDialog
+        open={discardTarget !== null}
+        locale={locale}
+        onKeepEditing={() => setDiscardTarget(null)}
+        onDiscard={() => {
+          if (discardTarget === 'material') setEditingMaterial(null);
+          if (discardTarget === 'color') setEditingColor(null);
+          setDiscardTarget(null);
+        }}
+      />
     </section>
   );
 };

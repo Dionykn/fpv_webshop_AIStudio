@@ -12,6 +12,21 @@ export const ProductMedia: React.FC<ProductMediaProps> = ({ product, alt, classN
   const [imgError, setImgError] = useState(false);
 
   if (product.image && !imgError) {
+    const isCutoutPng = product.image.toLowerCase().endsWith('.png');
+    if (isCutoutPng) {
+      return (
+        <div className={`w-full h-full bg-[#FFFFFF] flex items-center justify-center p-4 ${className}`}>
+          <img
+            src={product.image}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        </div>
+      );
+    }
+
     return (
       <img
         src={product.image}

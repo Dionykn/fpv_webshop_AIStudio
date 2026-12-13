@@ -1,7 +1,34 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import initialOverrides from '../data/contentOverrides.json';
+import { LiIonCellOption } from '../data/catalog';
 import { Dictionary } from '../i18n';
-import { Locale, Product } from '../types';
+import {
+  DroneCellCountOption,
+  DronePropSizeOption,
+  DroneTuningOption,
+  LiIonBmsOption,
+  LiIonConnectorOption,
+  LiIonWireGaugeOption,
+  Locale,
+  Product,
+} from '../types';
+import { FilamentColorSpec, PrintMaterialSpec } from './printModelUtils';
+
+export interface ConfiguratorOverrides {
+  dronePropSizes?: DronePropSizeOption[];
+  droneCellCounts?: DroneCellCountOption[];
+  droneTuningOptions?: DroneTuningOption[];
+  liionCells?: LiIonCellOption[];
+  liionSeriesOptions?: number[];
+  liionParallelOptions?: number[];
+  liionConnectors?: LiIonConnectorOption[];
+  liionWireGauges?: LiIonWireGaugeOption[];
+  liionBmsOptions?: LiIonBmsOption[];
+  printMaterials?: PrintMaterialSpec[];
+  printColors?: FilamentColorSpec[];
+  printLayerHeights?: number[];
+  printWallLoops?: number[];
+}
 
 export interface ContentOverrides {
   dictionary: {
@@ -16,6 +43,7 @@ export interface ContentOverrides {
       description?: Partial<Record<Locale, string>>;
     }
   >;
+  configurator?: ConfiguratorOverrides;
 }
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -30,6 +58,9 @@ function normalizeOverrides(raw: unknown): ContentOverrides {
       nl: { ...(obj.dictionary?.nl ?? {}) },
     },
     products: { ...(obj.products ?? {}) },
+    configurator: obj.configurator && typeof obj.configurator === 'object'
+      ? { ...obj.configurator }
+      : {},
   };
 }
 
@@ -105,6 +136,8 @@ interface EditModeContextValue {
     field: 'name' | 'shortSpec' | 'description',
     value: string
   ) => void;
+  clearProductTextOverride: (productId: string) => void;
+  updateConfiguratorOverrides: (patch: Partial<ConfiguratorOverrides>) => void;
   resetAllEdits: () => void;
 }
 
@@ -118,22 +151,40 @@ export const EditModeProvider: React.FC<{
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [overrides, setOverrides] = useState<ContentOverrides>(() => {
     const fileOverrides = normalizeOverrides(initialOverrides);
-    const hasFileEntries =
-      Object.keys(fileOverrides.dictionary.en).length > 0 ||
-      Object.keys(fileOverrides.dictionary.nl).length > 0 ||
-      Object.keys(fileOverrides.products).length > 0;
-    if (hasFileEntries) return fileOverrides;
 
     if (typeof window !== 'undefined') {
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (saved) return normalizeOverrides(JSON.parse(saved));
+        if (saved) {
+          return normalizeOverrides(JSON.parse(saved));
+        }
       } catch {
         // Ignore storage read errors
       }
     }
     return fileOverrides;
   });
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === 'undefined') return;
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (!saved) return;
+      const fileNormalized = normalizeOverrides(initialOverrides);
+      const localNormalized = normalizeOverrides(JSON.parse(saved));
+      if (JSON.stringify(localNormalized) !== JSON.stringify(fileNormalized)) {
+        void fetch('/__fpv_webshop/save-edits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(localNormalized),
+        }).catch(() => {
+          // Ignore sync errors
+        });
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, []);
 
   const persistOverrides = useCallback(async (next: ContentOverrides) => {
     try {
@@ -203,8 +254,46 @@ export const EditModeProvider: React.FC<{
     [locale, persistOverrides]
   );
 
+  const clearProductTextOverride = useCallback(
+    (productId: string) => {
+      setOverrides((prev) => {
+        if (!(productId in prev.products)) return prev;
+        const restProducts = { ...prev.products };
+        delete restProducts[productId];
+        const next: ContentOverrides = {
+          ...prev,
+          products: restProducts,
+        };
+        void persistOverrides(next);
+        return next;
+      });
+    },
+    [persistOverrides]
+  );
+
+  const updateConfiguratorOverrides = useCallback(
+    (patch: Partial<ConfiguratorOverrides>) => {
+      setOverrides((prev) => {
+        const next: ContentOverrides = {
+          ...prev,
+          configurator: {
+            ...(prev.configurator ?? {}),
+            ...patch,
+          },
+        };
+        void persistOverrides(next);
+        return next;
+      });
+    },
+    [persistOverrides]
+  );
+
   const resetAllEdits = useCallback(() => {
-    const empty: ContentOverrides = { dictionary: { en: {}, nl: {} }, products: {} };
+    const empty: ContentOverrides = {
+      dictionary: { en: {}, nl: {} },
+      products: {},
+      configurator: {},
+    };
     setOverrides(empty);
     void persistOverrides(empty);
   }, [persistOverrides]);
@@ -213,7 +302,8 @@ export const EditModeProvider: React.FC<{
     return (
       Object.keys(overrides.dictionary.en).length +
       Object.keys(overrides.dictionary.nl).length +
-      Object.keys(overrides.products).length
+      Object.keys(overrides.products).length +
+      Object.keys(overrides.configurator ?? {}).length
     );
   }, [overrides]);
 
@@ -226,6 +316,8 @@ export const EditModeProvider: React.FC<{
       overrideCount,
       updateDictText,
       updateProductText,
+      clearProductTextOverride,
+      updateConfiguratorOverrides,
       resetAllEdits,
     }),
     [
@@ -235,6 +327,8 @@ export const EditModeProvider: React.FC<{
       overrideCount,
       updateDictText,
       updateProductText,
+      clearProductTextOverride,
+      updateConfiguratorOverrides,
       resetAllEdits,
     ]
   );
@@ -249,3 +343,4 @@ export function useEditMode(): EditModeContextValue {
   }
   return ctx;
 }
+

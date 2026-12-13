@@ -50,22 +50,71 @@ const COMMERCIAL_PVC_LAYFLAT_MM = [
   30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 95, 105, 115, 125, 135, 150, 165, 180, 200, 225, 250, 280, 320,
 ];
 
+function getTriangularSide(totalCells: number): number | null {
+  if (totalCells < 3) return null;
+  const k = Math.floor((-1 + Math.sqrt(1 + 8 * totalCells)) / 2);
+  return k >= 2 && (k * (k + 1)) / 2 === totalCells ? k : null;
+}
+
+function buildTriangleSleevePath(
+  topX: number,
+  topY: number,
+  brX: number,
+  brY: number,
+  blX: number,
+  blY: number,
+  rs: number
+): string {
+  const cos30 = Math.sqrt(3) / 2;
+  const sin30 = 0.5;
+  const p1x = topX - rs * cos30;
+  const p1y = topY - rs * sin30;
+  const p2x = topX + rs * cos30;
+  const p2y = topY - rs * sin30;
+  const p3x = brX + rs * cos30;
+  const p3y = brY - rs * sin30;
+  const p4x = brX;
+  const p4y = brY + rs;
+  const p5x = blX;
+  const p5y = blY + rs;
+  const p6x = blX - rs * cos30;
+  const p6y = blY - rs * sin30;
+
+  return [
+    `M ${p1x.toFixed(2)} ${p1y.toFixed(2)}`,
+    `A ${rs.toFixed(2)} ${rs.toFixed(2)} 0 0 1 ${p2x.toFixed(2)} ${p2y.toFixed(2)}`,
+    `L ${p3x.toFixed(2)} ${p3y.toFixed(2)}`,
+    `A ${rs.toFixed(2)} ${rs.toFixed(2)} 0 0 1 ${p4x.toFixed(2)} ${p4y.toFixed(2)}`,
+    `L ${p5x.toFixed(2)} ${p5y.toFixed(2)}`,
+    `A ${rs.toFixed(2)} ${rs.toFixed(2)} 0 0 1 ${p6x.toFixed(2)} ${p6y.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
 function computeHeatShrinkMetrics(
   format: CellDimensions,
   series: number,
   parallel: number,
-  stacking: 'brick' | 'flat' | 'inline',
+  stacking: 'brick' | 'flat' | 'inline' | 'triangle',
   spacer: 'bare' | 'holders'
 ) {
   const spacerPerCell = spacer === 'holders' ? 2.5 : 0.4;
   const endWrapMargin = spacer === 'holders' ? 4.0 : 2.5;
   const effectiveD = format.diameterMm + spacerPerCell;
 
+  const triSide = stacking === 'triangle' ? getTriangularSide(series * parallel) : null;
+  const isTriangle = triSide !== null;
+  const triRowsPattern =
+    triSide !== null ? Array.from({ length: triSide }, (_, idx) => triSide - idx).join('+') : '';
+
   let cols = series;
   let rows = parallel;
   let lengthCells = 1;
 
-  if (stacking === 'brick') {
+  if (isTriangle && triSide !== null) {
+    cols = triSide;
+    rows = triSide;
+  } else if (stacking === 'brick') {
     if (series >= 4 && parallel === 1) {
       cols = Math.ceil(series / 2);
       rows = 2;
@@ -82,10 +131,20 @@ function computeHeatShrinkMetrics(
   }
 
   const lengthMm = Math.round(format.lengthMm * lengthCells + (lengthCells - 1) * 2 + 4);
-  const widthMm = Math.round(cols * effectiveD + endWrapMargin);
-  const heightMm = Math.round(rows * effectiveD + endWrapMargin);
+  const widthMm =
+    isTriangle && triSide !== null
+      ? Math.round(triSide * effectiveD + endWrapMargin)
+      : Math.round(cols * effectiveD + endWrapMargin);
+  const heightMm =
+    isTriangle && triSide !== null
+      ? Math.round(effectiveD * (1 + ((triSide - 1) * Math.sqrt(3)) / 2) + endWrapMargin)
+      : Math.round(rows * effectiveD + endWrapMargin);
 
-  const perimeterMm = 2 * (widthMm + heightMm);
+  // Exact convex-hull perimeter for an equilateral triangular bundle of cylinders
+  const perimeterMm =
+    isTriangle && triSide !== null
+      ? Math.round(3 * (triSide - 1) * effectiveD + Math.PI * effectiveD + Math.PI * endWrapMargin)
+      : 2 * (widthMm + heightMm);
   const minLayFlatMm = Math.ceil(perimeterMm / 2);
   // Commercial PVC shrinks ~40-48% horizontally; give +8% clearance (min +6mm) so pack slides in cleanly over busbars/fishpaper
   const targetWithClearanceMm = Math.ceil(minLayFlatMm * 1.08 + 4);
@@ -103,6 +162,9 @@ function computeHeatShrinkMetrics(
       : '0.20 × 12 mm Cu-Ni Sandwich (2-layer)';
 
   return {
+    isTriangle,
+    triSide,
+    triRowsPattern,
     cols,
     rows,
     lengthCells,
@@ -131,7 +193,7 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
   const [cellFormatId, setCellFormatId] = useState<'18650' | '21700' | '26650'>('21700');
   const [series, setSeries] = useState<number>(6);
   const [parallel, setParallel] = useState<number>(2);
-  const [stacking, setStacking] = useState<'brick' | 'flat' | 'inline'>('brick');
+  const [stacking, setStacking] = useState<'brick' | 'flat' | 'inline' | 'triangle'>('brick');
   const [spacer, setSpacer] = useState<'bare' | 'holders'>('bare');
 
   // Tool 3: Busbar Ampacity state
@@ -171,6 +233,8 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
   const selectedCellFormat =
     CELL_FORMATS.find((f) => f.id === cellFormatId) ?? CELL_FORMATS[1];
 
+  const currentTriSide = getTriangularSide(series * parallel);
+
   const shrinkResult = useMemo(
     () => computeHeatShrinkMetrics(selectedCellFormat, series, parallel, stacking, spacer),
     [selectedCellFormat, series, parallel, stacking, spacer]
@@ -182,12 +246,14 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
       s: number;
       p: number;
       fmt: '18650' | '21700';
-      stack: 'brick' | 'flat' | 'inline';
+      stack: 'brick' | 'flat' | 'inline' | 'triangle';
     }> = [
+      { s: 3, p: 1, fmt: '18650', stack: 'triangle' },
+      { s: 3, p: 1, fmt: '21700', stack: 'triangle' },
       { s: 2, p: 2, fmt: '18650', stack: 'flat' },
       { s: 4, p: 1, fmt: '18650', stack: 'flat' },
       { s: 4, p: 2, fmt: '21700', stack: 'brick' },
-      { s: 6, p: 1, fmt: '21700', stack: 'brick' },
+      { s: 6, p: 1, fmt: '21700', stack: 'triangle' },
       { s: 6, p: 2, fmt: '21700', stack: 'brick' },
       { s: 6, p: 3, fmt: '21700', stack: 'brick' },
       { s: 8, p: 2, fmt: '21700', stack: 'brick' },
@@ -311,19 +377,30 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
               {/* Inputs */}
               <div className="lg:col-span-7 bg-[#FFFFFF] dark:bg-[#181A1D] border border-[#D8D8D2] dark:border-[#2B2F36] rounded-xl p-6 space-y-6">
                 <div>
-                  <h2 className="text-lg font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                    {t.tools.awg.title}
-                  </h2>
-                  <p className="mt-1 text-xs text-[#4B4E54] dark:text-[#A4A8B0]">
-                    {t.tools.awg.subtitle}
-                  </p>
+                  <EditableText
+                    as="h2"
+                    editKey="tools.awg.title"
+                    value={t.tools.awg.title}
+                    className="text-lg font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                  <EditableText
+                    as="p"
+                    multiline
+                    editKey="tools.awg.subtitle"
+                    value={t.tools.awg.subtitle}
+                    className="mt-1 text-xs text-[#4B4E54] dark:text-[#A4A8B0]"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5]">
-                        {t.tools.awg.continuousAmps}
+                        <EditableText
+                          as="span"
+                          editKey="tools.awg.continuousAmps"
+                          value={t.tools.awg.continuousAmps}
+                        />
                       </label>
                       <span className="font-mono text-xs font-semibold text-[#D94E1F] tabular-nums">
                         {contAmps} A
@@ -355,7 +432,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5]">
-                        {t.tools.awg.burstAmps}
+                        <EditableText
+                          as="span"
+                          editKey="tools.awg.burstAmps"
+                          value={t.tools.awg.burstAmps}
+                        />
                       </label>
                       <span className="font-mono text-xs font-semibold text-[#111214] dark:text-[#F2F3F5] tabular-nums">
                         {burstAmps} A
@@ -384,7 +465,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <label className="block text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-1.5">
-                      {t.tools.awg.leadLengthCm}
+                      <EditableText
+                        as="span"
+                        editKey="tools.awg.leadLengthCm"
+                        value={t.tools.awg.leadLengthCm}
+                      />
                     </label>
                     <input
                       type="number"
@@ -398,7 +483,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
 
                   <div>
                     <label className="block text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-1.5">
-                      {t.tools.awg.systemVoltage}
+                      <EditableText
+                        as="span"
+                        editKey="tools.awg.systemVoltage"
+                        value={t.tools.awg.systemVoltage}
+                      />
                     </label>
                     <select
                       value={sysVoltage}
@@ -416,7 +505,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
 
                 <div>
                   <div className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-2">
-                    {t.tools.awg.jacketType}
+                    <EditableText
+                      as="span"
+                      editKey="tools.awg.jacketType"
+                      value={t.tools.awg.jacketType}
+                    />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
@@ -554,18 +647,29 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
               {/* Inputs */}
               <div className="lg:col-span-7 bg-[#FFFFFF] dark:bg-[#181A1D] border border-[#D8D8D2] dark:border-[#2B2F36] rounded-xl p-6 space-y-6">
                 <div>
-                  <h2 className="text-lg font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                    {t.tools.heatshrink.title}
-                  </h2>
-                  <p className="mt-1 text-xs text-[#4B4E54] dark:text-[#A4A8B0]">
-                    {t.tools.heatshrink.subtitle}
-                  </p>
+                  <EditableText
+                    as="h2"
+                    editKey="tools.heatshrink.title"
+                    value={t.tools.heatshrink.title}
+                    className="text-lg font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                  />
+                  <EditableText
+                    as="p"
+                    multiline
+                    editKey="tools.heatshrink.subtitle"
+                    value={t.tools.heatshrink.subtitle}
+                    className="mt-1 text-xs text-[#4B4E54] dark:text-[#A4A8B0]"
+                  />
                 </div>
 
                 {/* Cell Format */}
                 <div>
                   <div className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-2">
-                    {t.tools.heatshrink.cellFormat}
+                    <EditableText
+                      as="span"
+                      editKey="tools.heatshrink.cellFormat"
+                      value={t.tools.heatshrink.cellFormat}
+                    />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {CELL_FORMATS.map((fmt) => {
@@ -588,22 +692,53 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                   </div>
                 </div>
 
-                {/* Series & Parallel */}
+                {/* Series & Parallel Sliders */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
-                    <div className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-2">
-                      {t.tools.heatshrink.seriesLabel}
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <label
+                        htmlFor="hs-series-slider"
+                        className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5]"
+                      >
+                        <EditableText
+                          as="span"
+                          editKey="tools.heatshrink.seriesLabel"
+                          value={t.tools.heatshrink.seriesLabel}
+                        />
+                      </label>
+                      <span className="font-mono text-xs font-semibold text-[#D94E1F] tabular-nums">
+                        {series}S ({(series * 3.7).toFixed(1)}V)
+                      </span>
                     </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                      {[1, 2, 3, 4, 6, 8, 10, 12, 14].map((sVal) => (
+                    <input
+                      id="hs-series-slider"
+                      type="range"
+                      min={1}
+                      max={14}
+                      step={1}
+                      value={series}
+                      onChange={(e) => {
+                        const sVal = Number(e.target.value);
+                        setSeries(sVal);
+                        if (stacking === 'triangle' && !getTriangularSide(sVal * parallel)) {
+                          setStacking('brick');
+                        }
+                      }}
+                      className="w-full accent-[#D94E1F] cursor-pointer"
+                    />
+                    <div className="mt-1.5 flex items-center justify-between gap-1 font-mono text-[11px] text-[#737780] dark:text-[#8E939D] tabular-nums">
+                      {[1, 3, 4, 6, 8, 10, 12, 14].map((sVal) => (
                         <button
                           key={sVal}
                           type="button"
-                          onClick={() => setSeries(sVal)}
-                          className={`py-2 rounded-lg border font-mono text-xs font-medium transition-colors cursor-pointer tabular-nums ${
-                            series === sVal
-                              ? 'bg-[#111214] dark:bg-[#D94E1F] text-[#FFFFFF] border-[#111214] dark:border-[#D94E1F]'
-                              : 'bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5] border-[#D8D8D2] dark:border-[#2B2F36]'
+                          onClick={() => {
+                            setSeries(sVal);
+                            if (stacking === 'triangle' && !getTriangularSide(sVal * parallel)) {
+                              setStacking('brick');
+                            }
+                          }}
+                          className={`px-1 py-0.5 rounded hover:text-[#111214] dark:hover:text-[#F2F3F5] cursor-pointer ${
+                            series === sVal ? 'text-[#D94E1F] font-semibold' : ''
                           }`}
                         >
                           {sVal}S
@@ -613,19 +748,50 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                   </div>
 
                   <div>
-                    <div className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-2">
-                      {t.tools.heatshrink.parallelLabel}
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <label
+                        htmlFor="hs-parallel-slider"
+                        className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5]"
+                      >
+                        <EditableText
+                          as="span"
+                          editKey="tools.heatshrink.parallelLabel"
+                          value={t.tools.heatshrink.parallelLabel}
+                        />
+                      </label>
+                      <span className="font-mono text-xs font-semibold text-[#D94E1F] tabular-nums">
+                        {parallel}P ({series * parallel} cells)
+                      </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
-                      {[1, 2, 3, 4].map((pVal) => (
+                    <input
+                      id="hs-parallel-slider"
+                      type="range"
+                      min={1}
+                      max={6}
+                      step={1}
+                      value={parallel}
+                      onChange={(e) => {
+                        const pVal = Number(e.target.value);
+                        setParallel(pVal);
+                        if (stacking === 'triangle' && !getTriangularSide(series * pVal)) {
+                          setStacking('brick');
+                        }
+                      }}
+                      className="w-full accent-[#D94E1F] cursor-pointer"
+                    />
+                    <div className="mt-1.5 flex items-center justify-between gap-1 font-mono text-[11px] text-[#737780] dark:text-[#8E939D] tabular-nums">
+                      {[1, 2, 3, 4, 5, 6].map((pVal) => (
                         <button
                           key={pVal}
                           type="button"
-                          onClick={() => setParallel(pVal)}
-                          className={`py-2 rounded-lg border font-mono text-xs font-medium transition-colors cursor-pointer tabular-nums ${
-                            parallel === pVal
-                              ? 'bg-[#111214] dark:bg-[#D94E1F] text-[#FFFFFF] border-[#111214] dark:border-[#D94E1F]'
-                              : 'bg-[#FFFFFF] dark:bg-[#101113] text-[#111214] dark:text-[#F2F3F5] border-[#D8D8D2] dark:border-[#2B2F36]'
+                          onClick={() => {
+                            setParallel(pVal);
+                            if (stacking === 'triangle' && !getTriangularSide(series * pVal)) {
+                              setStacking('brick');
+                            }
+                          }}
+                          className={`px-1 py-0.5 rounded hover:text-[#111214] dark:hover:text-[#F2F3F5] cursor-pointer ${
+                            parallel === pVal ? 'text-[#D94E1F] font-semibold' : ''
                           }`}
                         >
                           {pVal}P
@@ -639,35 +805,56 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
                     <div className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-2">
-                      {t.tools.heatshrink.stackingLabel}
+                      <EditableText
+                        as="span"
+                        editKey="tools.heatshrink.stackingLabel"
+                        value={t.tools.heatshrink.stackingLabel}
+                      />
                     </div>
                     <div className="space-y-2">
                       {(
                         [
-                          { id: 'brick', label: t.tools.heatshrink.stackBrick },
-                          { id: 'flat', label: t.tools.heatshrink.stackFlat },
-                          { id: 'inline', label: t.tools.heatshrink.stackInline },
+                          { id: 'brick', label: t.tools.heatshrink.stackBrick, disabled: false },
+                          { id: 'flat', label: t.tools.heatshrink.stackFlat, disabled: false },
+                          { id: 'inline', label: t.tools.heatshrink.stackInline, disabled: false },
+                          {
+                            id: 'triangle',
+                            label: t.tools.heatshrink.stackTriangle,
+                            disabled: currentTriSide === null,
+                          },
                         ] as const
                       ).map((opt) => (
                         <button
                           key={opt.id}
                           type="button"
+                          disabled={opt.disabled}
                           onClick={() => setStacking(opt.id)}
-                          className={`w-full text-left px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                            stacking === opt.id
-                              ? 'border-[#D94E1F] ring-1 ring-[#D94E1F] bg-[#FFFDFB] dark:bg-[#241A17] text-[#111214] dark:text-[#F2F3F5]'
-                              : 'border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0]'
+                          className={`w-full text-left px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                            opt.disabled
+                              ? 'bg-[#F6F6F4] dark:bg-[#101113] text-[#9CA0A8] dark:text-[#525866] border-[#ECECE8] dark:border-[#24272D] opacity-60 cursor-not-allowed'
+                              : stacking === opt.id
+                              ? 'border-[#D94E1F] ring-1 ring-[#D94E1F] bg-[#FFFDFB] dark:bg-[#241A17] text-[#111214] dark:text-[#F2F3F5] cursor-pointer'
+                              : 'border-[#D8D8D2] dark:border-[#2B2F36] text-[#4B4E54] dark:text-[#A4A8B0] cursor-pointer'
                           }`}
                         >
                           {opt.label}
                         </button>
                       ))}
                     </div>
+                    {currentTriSide === null && (
+                      <p className="mt-1.5 text-[11px] text-[#737780] dark:text-[#8E939D]">
+                        {t.tools.heatshrink.triangleUnavailableHint}
+                      </p>
+                    )}
                   </div>
 
                   <div>
                     <div className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-2">
-                      {t.tools.heatshrink.spacerLabel}
+                      <EditableText
+                        as="span"
+                        editKey="tools.heatshrink.spacerLabel"
+                        value={t.tools.heatshrink.spacerLabel}
+                      />
                     </div>
                     <div className="space-y-2">
                       {(
@@ -722,6 +909,64 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                     aria-hidden="true"
                   >
                     {(() => {
+                      if (shrinkResult.isTriangle && shrinkResult.triSide) {
+                        const k = shrinkResult.triSide;
+                        const sqrt3Over2 = Math.sqrt(3) / 2;
+                        const maxR = 14;
+                        const r = Math.min(
+                          maxR,
+                          Math.floor(Math.min(180 / (k * 2.15), 86 / (k * 2.15 * sqrt3Over2)))
+                        );
+                        const pitch = r * 2.15;
+                        const rowStepY = pitch * sqrt3Over2;
+                        const spanW = (k - 1) * pitch;
+                        const spanH = (k - 1) * rowStepY;
+                        const centerX = 140;
+                        const centerY = 70;
+                        const bottomY = centerY + spanH / 2;
+                        const topY = centerY - spanH / 2;
+                        const blX = centerX - spanW / 2;
+                        const brX = centerX + spanW / 2;
+                        const sleeveD = buildTriangleSleevePath(
+                          centerX,
+                          topY,
+                          brX,
+                          bottomY,
+                          blX,
+                          bottomY,
+                          r + 6
+                        );
+
+                        return (
+                          <g>
+                            <path
+                              d={sleeveD}
+                              fill="none"
+                              stroke="#D94E1F"
+                              strokeWidth="2"
+                              strokeDasharray="5 3"
+                            />
+                            {Array.from({ length: k }).map((_, rowIdx) => {
+                              const rowCount = k - rowIdx;
+                              return Array.from({ length: rowCount }).map((__, colIdx) => {
+                                const cx = centerX + (colIdx - (rowCount - 1) / 2) * pitch;
+                                const cy = bottomY - rowIdx * rowStepY;
+                                return (
+                                  <circle
+                                    key={`hs-tri-${rowIdx}-${colIdx}`}
+                                    cx={cx}
+                                    cy={cy}
+                                    r={r}
+                                    className="fill-[#FFFFFF] dark:fill-[#181A1D] stroke-current"
+                                    strokeWidth="1.4"
+                                  />
+                                );
+                              });
+                            })}
+                          </g>
+                        );
+                      }
+
                       const cols = shrinkResult.cols;
                       const rows = shrinkResult.rows;
                       const maxR = 12;
@@ -766,7 +1011,10 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                     })()}
                   </svg>
                   <span className="font-mono text-[11px] text-[#4B4E54] dark:text-[#A4A8B0] mt-1 tabular-nums">
-                    {shrinkResult.cols} × {shrinkResult.rows} cross-section · {shrinkResult.perimeterMm} mm perimeter
+                    {shrinkResult.isTriangle
+                      ? `△ ${shrinkResult.triRowsPattern} (${t.tools.heatshrink.triangleLabel})`
+                      : `${shrinkResult.cols} × ${shrinkResult.rows}`}{' '}
+                    · {shrinkResult.perimeterMm} mm perimeter
                   </span>
                 </div>
 
@@ -848,7 +1096,7 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
                         className="hover:bg-[#F6F6F4] dark:hover:bg-[#22252A]/60 cursor-pointer text-[#4B4E54] dark:text-[#A4A8B0]"
                       >
                         <td className="py-3 px-4 font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                          {row.s}S{row.p}P
+                          {row.s}S{row.p}P{row.stack === 'triangle' ? ' · △' : ''}
                         </td>
                         <td className="py-3 px-4">{row.fmt}</td>
                         <td className="py-3 px-4">
@@ -875,17 +1123,28 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 bg-[#FFFFFF] dark:bg-[#181A1D] border border-[#D8D8D2] dark:border-[#2B2F36] rounded-xl p-6 space-y-6">
               <div>
-                <h2 className="text-lg font-semibold text-[#111214] dark:text-[#F2F3F5]">
-                  {t.tools.busbar.title}
-                </h2>
-                <p className="mt-1 text-xs text-[#4B4E54] dark:text-[#A4A8B0]">
-                  {t.tools.busbar.subtitle}
-                </p>
+                <EditableText
+                  as="h2"
+                  editKey="tools.busbar.title"
+                  value={t.tools.busbar.title}
+                  className="text-lg font-semibold text-[#111214] dark:text-[#F2F3F5]"
+                />
+                <EditableText
+                  as="p"
+                  multiline
+                  editKey="tools.busbar.subtitle"
+                  value={t.tools.busbar.subtitle}
+                  className="mt-1 text-xs text-[#4B4E54] dark:text-[#A4A8B0]"
+                />
               </div>
 
               <div>
                 <div className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-2">
-                  {t.tools.busbar.materialLabel}
+                  <EditableText
+                    as="span"
+                    editKey="tools.busbar.materialLabel"
+                    value={t.tools.busbar.materialLabel}
+                  />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {(
@@ -914,7 +1173,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-1.5">
-                    {t.tools.busbar.thicknessLabel}
+                    <EditableText
+                      as="span"
+                      editKey="tools.busbar.thicknessLabel"
+                      value={t.tools.busbar.thicknessLabel}
+                    />
                   </label>
                   <select
                     value={busThickness}
@@ -930,7 +1193,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
 
                 <div>
                   <label className="block text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-1.5">
-                    {t.tools.busbar.widthLabel}
+                    <EditableText
+                      as="span"
+                      editKey="tools.busbar.widthLabel"
+                      value={t.tools.busbar.widthLabel}
+                    />
                   </label>
                   <select
                     value={busWidth}
@@ -947,7 +1214,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
 
                 <div>
                   <label className="block text-xs font-medium text-[#111214] dark:text-[#F2F3F5] mb-1.5">
-                    {t.tools.busbar.layersLabel}
+                    <EditableText
+                      as="span"
+                      editKey="tools.busbar.layersLabel"
+                      value={t.tools.busbar.layersLabel}
+                    />
                   </label>
                   <select
                     value={busLayers}
@@ -964,7 +1235,11 @@ export const DiyToolsPage: React.FC<DiyToolsPageProps> = ({ t }) => {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5]">
-                    {t.tools.busbar.targetDrawLabel}
+                    <EditableText
+                      as="span"
+                      editKey="tools.busbar.targetDrawLabel"
+                      value={t.tools.busbar.targetDrawLabel}
+                    />
                   </label>
                   <span className="font-mono text-xs font-semibold text-[#D94E1F] tabular-nums">
                     {busTargetAmps} A

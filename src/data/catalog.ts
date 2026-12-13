@@ -1,10 +1,21 @@
-import { Product } from '../types';
+import {
+  DroneCellCountOption,
+  DronePropSizeOption,
+  DroneTuningOption,
+  LiIonBmsOption,
+  LiIonConnectorOption,
+  LiIonWireGaugeOption,
+  Product,
+} from '../types';
 
 export const catalogProducts: Product[] = [
   {
     id: 'vw-lr5-o4',
     sku: 'VW-DRN-LR5',
     category: 'fpv_drones',
+    subcategory: 'long_range',
+    condition: 'new',
+    listingType: 'custom',
     name: {
       en: 'Apex-LR5 Long-Range Deadcat',
       nl: 'Apex-LR5 Lange-Afstand Deadcat',
@@ -32,11 +43,16 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Motors', nl: 'Motoren' }, value: { en: '2004 1950KV Titanium Shaft', nl: '2004 1950KV Titanium As' } },
       { label: { en: 'Navigation', nl: 'Navigatie' }, value: { en: 'u-blox M10 GPS + QMC5883L', nl: 'u-blox M10 GPS + Kompas' } },
     ],
+    isPopular: true,
+    addedAt: 1790000000000,
   },
   {
     id: 'vw-cw35-sub250',
     sku: 'VW-DRN-CW35',
     category: 'fpv_drones',
+    subcategory: 'cinewhoop',
+    condition: 'new',
+    listingType: 'custom',
     name: {
       en: 'Strijp-35 Sub-250g Cinewhoop',
       nl: 'Strijp-35 Sub-250g Cinewhoop',
@@ -63,11 +79,17 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Noise Floor', nl: 'Geluidsniveau' }, value: { en: '71 dBA @ 2m hover', nl: '71 dBA @ 2m hoover' } },
       { label: { en: 'Connector', nl: 'Stekker' }, value: { en: 'XT30U 16AWG Silicone', nl: 'XT30U 16AWG Siliconen' } },
     ],
+    isPopular: true,
+    isNewArrival: true,
+    addedAt: 1796200000000,
   },
   {
     id: 'vw-lr7-cruiser',
     sku: 'VW-DRN-LR7',
     category: 'fpv_drones',
+    subcategory: 'long_range',
+    condition: 'new',
+    listingType: 'custom',
     name: {
       en: 'Kempisch-7 Mountain Explorer',
       nl: 'Kempisch-7 Berg & Lange Afstand',
@@ -99,6 +121,9 @@ export const catalogProducts: Product[] = [
     id: 'vw-pack-6s2p-p45b',
     sku: 'VW-BAT-6S2P',
     category: 'liion_packs',
+    subcategory: '21700_packs',
+    condition: 'new',
+    listingType: 'custom',
     name: {
       en: 'Molicel P45B 6S2P 9000mAh Pack',
       nl: 'Molicel P45B 6S2P 9000mAh Pakket',
@@ -125,11 +150,16 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Max Draw', nl: 'Max. Stroom' }, value: { en: '90A continuous / 120A burst', nl: '90A continu / 120A piek' } },
       { label: { en: 'Dimensions', nl: 'Afmetingen' }, value: { en: '130 × 65 × 44 mm', nl: '130 × 65 × 44 mm' } },
     ],
+    isPopular: true,
+    addedAt: 1791000000000,
   },
   {
     id: 'vw-pack-4s1p-p28a',
     sku: 'VW-BAT-4S1P',
     category: 'liion_packs',
+    subcategory: '18650_packs',
+    condition: 'new',
+    listingType: 'custom',
     name: {
       en: 'Molicel P28A 4S1P 2800mAh Explorer',
       nl: 'Molicel P28A 4S1P 2800mAh Explorer',
@@ -161,6 +191,9 @@ export const catalogProducts: Product[] = [
     id: 'vw-diy-fc-stack',
     sku: 'VW-DIY-F760',
     category: 'diy_electronics',
+    subcategory: 'flight_rf',
+    condition: 'new',
+    listingType: 'retail',
     name: {
       en: 'F722 Dual-BEC + 60A 8S 4-in-1 Stack',
       nl: 'F722 Dual-BEC + 60A 8S 4-in-1 Stack',
@@ -187,11 +220,16 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Blackbox', nl: 'Blackbox' }, value: { en: '128MB Onboard Flash', nl: '128MB Geïntegreerd Flash' } },
       { label: { en: 'Mounting', nl: 'Montagepatroon' }, value: { en: '30.5 × 30.5 mm (M3)', nl: '30.5 × 30.5 mm (M3)' } },
     ],
+    isPopular: true,
+    addedAt: 1792000000000,
   },
   {
     id: 'vw-diy-spot-welder',
     sku: 'VW-DIY-WELD',
     category: 'diy_electronics',
+    subcategory: 'bench_tools',
+    condition: 'new',
+    listingType: 'retail',
     name: {
       en: 'PulseWeld 950A Capacitor Spot Welder',
       nl: 'PulseWeld 950A Condensator Puntlasser',
@@ -218,11 +256,16 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Probes', nl: 'Elektroden' }, value: { en: '6 AWG Silicone + CuCrZr tips', nl: '6 AWG Siliconen + CuCrZr punten' } },
       { label: { en: 'Enclosure', nl: 'Behuizing' }, value: { en: 'CNC Anodized 6061 Aluminum', nl: 'CNC Geanodiseerd 6061 Aluminium' } },
     ],
+    isPopular: true,
+    addedAt: 1791500000000,
   },
   {
     id: 'vw-diy-elrs-rx',
     sku: 'VW-DIY-ELRS',
     category: 'diy_electronics',
+    subcategory: 'flight_rf',
+    condition: 'new',
+    listingType: 'retail',
     name: {
       en: 'True-Diversity ELRS 2.4GHz RX + TCXO',
       nl: 'True-Diversity ELRS 2.4GHz Ontvanger + TCXO',
@@ -258,6 +301,9 @@ export const catalogProducts: Product[] = [
     id: 'vw-diy-iron-100w',
     sku: 'VW-DIY-PD100',
     category: 'diy_electronics',
+    subcategory: 'bench_tools',
+    condition: 'new',
+    listingType: 'retail',
     name: {
       en: 'PineBench 100W USB-C PD Field Iron',
       nl: 'PineBench 100W USB-C PD Soldeerbout',
@@ -284,12 +330,86 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Tip System', nl: 'Puntsysteem' }, value: { en: 'Quick-swap C245 cartridge', nl: 'Snelwissel C245 patroon' } },
       { label: { en: 'Cable', nl: 'Kabel' }, value: { en: '1.5m High-Flex Silicone USB-C', nl: '1.5m Soepele Siliconen USB-C' } },
     ],
+    isPopular: true,
+    addedAt: 1792500000000,
+  },
+  // --- Verified Resale Items (Opened Box & Used Bench-Tested) ---
+  {
+    id: 'vw-resale-ws-vrx',
+    sku: 'VW-RSL-WSVRX',
+    category: 'drone_parts',
+    subcategory: 'video',
+    condition: 'opened',
+    listingType: 'resale',
+    name: {
+      en: 'Walksnail Avatar VRX Receiver (Open Box)',
+      nl: 'Walksnail Avatar VRX Ontvanger (Geopend)',
+    },
+    shortSpec: {
+      en: 'Opened box · Unused · Bench-verified HDMI output & antennas',
+      nl: 'Geopende doos · Ongebruikt · HDMI & antennes getest',
+    },
+    description: {
+      en: 'Customer return with opened outer box. Unit itself is unused with factory protective film intact and fully verified on our Eindhoven test bench.',
+      nl: 'Retourzending met geopende buitenverpakking. Ontvanger zelf is ongebruikt met originele beschermfolie en volledig getest op onze werkbank.',
+    },
+    price: 139,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    svgType: 'video_vtx',
+    variants: [
+      { id: 'std', label: { en: 'Open Box Complete Kit (1× Unit)', nl: 'Geopende Doos Compleet (1× Stuk)' }, priceDelta: 0, skuSuffix: 'OBX' },
+    ],
+    specs: [
+      { label: { en: 'Condition', nl: 'Conditie' }, value: { en: 'Opened · Unused hardware', nl: 'Geopend · Ongebruikt' } },
+      { label: { en: 'Packaging', nl: 'Verpakking' }, value: { en: 'Original box & cables included', nl: 'Originele doos & kabels incl.' } },
+      { label: { en: 'Warranty', nl: 'Garantie' }, value: { en: '12 months workshop check', nl: '12 maanden werkplaatsgarantie' } },
+    ],
+    isNewArrival: true,
+    addedAt: 1796500000000,
+  },
+  {
+    id: 'vw-resale-apex5-used',
+    sku: 'VW-RSL-APX5',
+    category: 'fpv_drones',
+    subcategory: 'freestyle',
+    condition: 'used',
+    listingType: 'resale',
+    name: {
+      en: '5" Freestyle Analog Ripper (Pre-Owned)',
+      nl: '5" Freestyle Analoog Quad (Gebruikt)',
+    },
+    shortSpec: {
+      en: 'Used · Clean gyro · Fresh 2306 2450KV bearings & ELRS 2.4G',
+      nl: 'Gebruikt · Strakke gyro · Verse lagers & ELRS 2.4G',
+    },
+    description: {
+      en: 'Trade-in 5-inch freestyle quad inspected, ultrasonically cleaned, fitted with new motor bearings, and hover-tested on our bench prior to resale.',
+      nl: 'Ingeruilde 5-inch freestyle quad die volledig is gereinigd, voorzien van nieuwe motorlagers en testgevlogen op onze werkbank.',
+    },
+    price: 289,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    image: '/src/assets/images/product_fpv_longrange_5_1796523067391.jpg',
+    variants: [
+      { id: 'elrs', label: { en: 'Ready-to-Bind ELRS 2.4GHz (1× Unit)', nl: 'Bind-klaar ELRS 2.4GHz (1× Stuk)' }, priceDelta: 0, skuSuffix: 'USED' },
+    ],
+    specs: [
+      { label: { en: 'Condition', nl: 'Conditie' }, value: { en: 'Used · Light cosmetic marks', nl: 'Gebruikt · Lichte gebruikssporen' } },
+      { label: { en: 'Inspection', nl: 'Inspectie' }, value: { en: 'Blackbox & ESC stress tested', nl: 'Blackbox & ESC getest' } },
+      { label: { en: 'Propulsion', nl: 'Aandrijving' }, value: { en: '4S 2306 2450KV + 55A ESC', nl: '4S 2306 2450KV + 55A ESC' } },
+    ],
+    isNewArrival: true,
+    addedAt: 1796300000000,
   },
   // --- Video Systems (Shared with Drone Configurator) ---
   {
     id: 'vw-vid-analog',
     sku: 'VW-VID-ANA',
     category: 'drone_parts',
+    subcategory: 'video',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: 'Analog FPV System', nl: 'Analoog FPV Systeem' },
     shortSpec: {
       en: '1.2"–5.0" compatible · 16g · Low-latency VTX + camera',
@@ -316,6 +436,9 @@ export const catalogProducts: Product[] = [
     id: 'vw-vid-hdzero',
     sku: 'VW-VID-HDZ',
     category: 'drone_parts',
+    subcategory: 'video',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: 'HDZero Digital System', nl: 'HDZero Digitaal Systeem' },
     shortSpec: {
       en: '1.2"–5.0" compatible · 24g · Fixed 3ms racing latency',
@@ -342,6 +465,9 @@ export const catalogProducts: Product[] = [
     id: 'vw-vid-walksnail',
     sku: 'VW-VID-WS',
     category: 'drone_parts',
+    subcategory: 'video',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: 'Walksnail Avatar HD', nl: 'Walksnail Avatar HD' },
     shortSpec: {
       en: '1.6"–5.0" compatible · 30g · 1080p Starvis II low-light',
@@ -368,6 +494,9 @@ export const catalogProducts: Product[] = [
     id: 'vw-vid-o4',
     sku: 'VW-VID-O4',
     category: 'drone_parts',
+    subcategory: 'video',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: 'DJI O4 Air Unit', nl: 'DJI O4 Air Unit' },
     shortSpec: {
       en: '1.6"–5.0" compatible · 34g · 4K/120fps onboard recording',
@@ -389,12 +518,18 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Weight', nl: 'Gewicht' }, value: { en: '34 g avg', nl: '34 g gem.' } },
     ],
     configuratorMeta: { role: 'video', minPropSize: 1.6, weightG: 34 },
+    isPopular: true,
+    isNewArrival: true,
+    addedAt: 1796600000000,
   },
   // --- Receivers & GPS (Shared with Drone Configurator) ---
   {
     id: 'vw-rx-elrs-868',
     sku: 'VW-RX-868',
     category: 'drone_parts',
+    subcategory: 'receivers',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: 'ExpressLRS 868 MHz Long-Range', nl: 'ExpressLRS 868 MHz Lange Afstand' },
     shortSpec: {
       en: '7g · EU-LBT sub-GHz · High obstacle penetration',
@@ -416,11 +551,16 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Weight', nl: 'Gewicht' }, value: { en: '7 g incl. antenna', nl: '7 g incl. antenne' } },
     ],
     configuratorMeta: { role: 'rx', weightG: 7 },
+    isNewArrival: true,
+    addedAt: 1796000000000,
   },
   {
     id: 'vw-rx-crossfire',
     sku: 'VW-RX-CRSF',
     category: 'drone_parts',
+    subcategory: 'receivers',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: 'TBS Crossfire Nano RX Pro', nl: 'TBS Crossfire Nano RX Pro' },
     shortSpec: {
       en: '8g · 500mW telemetry · Immortal-T antenna included',
@@ -447,6 +587,9 @@ export const catalogProducts: Product[] = [
     id: 'vw-gps-m10',
     sku: 'VW-GPS-M10',
     category: 'drone_parts',
+    subcategory: 'gps',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: 'u-blox M10 GPS + Compass', nl: 'u-blox M10 GPS + Kompas' },
     shortSpec: {
       en: '11g · 10th-gen GNSS + QMC5883L · Betaflight GPS Rescue',
@@ -468,6 +611,385 @@ export const catalogProducts: Product[] = [
       { label: { en: 'Weight', nl: 'Gewicht' }, value: { en: '11 g', nl: '11 g' } },
     ],
     configuratorMeta: { role: 'gps', weightG: 11 },
+    isNewArrival: true,
+    addedAt: 1796100000000,
+  },
+  // --- Toothgrinder Carbon Frame Series ---
+  {
+    id: 'vw-frm-toothgrinder-lite',
+    sku: 'VW-FRM-TGL',
+    category: 'drone_parts',
+    subcategory: 'frames',
+    condition: 'new',
+    listingType: 'retail',
+    name: {
+      en: 'Toothgrinder Lite',
+      nl: 'Toothgrinder Lite',
+    },
+    shortSpec: {
+      en: 'Up to 45mm/1.8" props · Ultralight 1S · 3×M1.6 · 1.5/1.0mm plates',
+      nl: 'Tot 45mm/1.8" props · Ultralicht 1S · 3×M1.6 · 1.5/1.0mm platen',
+    },
+    description: {
+      en: 'Ultralight 1S open-prop carbon airframe supporting up to 45mm/1.8" propellers. Features a 1.5mm main plate, 1.0mm top plate, 16mm standoffs, 3×M1.6 motor mounting, and mounting for 9mm/10mm lens cameras.',
+      nl: 'Ultralicht 1S open-prop carbon frame geschikt voor propellers tot 45mm/1.8". Voorzien van een 1.5mm bodemplaat, 1.0mm topplaat, 16mm standoffs, 3×M1.6 motorbevestiging en ondersteuning voor 9mm/10mm lenscamera’s.',
+    },
+    price: 29,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    image: '/src/assets/images/frame_tg_lite.jpg',
+    variants: [
+      {
+        id: 'kit_std',
+        label: {
+          en: '1.5mm Main / 1.0mm Top + 16mm Standoffs',
+          nl: '1.5mm Bodem / 1.0mm Top + 16mm Standoffs',
+        },
+        priceDelta: 0,
+        skuSuffix: 'KIT',
+      },
+    ],
+    specs: [
+      { label: { en: 'Max Prop Size', nl: 'Max. Propmaat' }, value: { en: 'Up to 45mm / 1.8"', nl: 'Tot 45mm / 1.8"' } },
+      { label: { en: 'Build Class', nl: 'Buildklasse' }, value: { en: 'Ultralight 1S builds', nl: 'Ultralichte 1S builds' } },
+      { label: { en: 'Motor Mounting', nl: 'Motorbevestiging' }, value: { en: '3×M1.6', nl: '3×M1.6' } },
+      { label: { en: 'Standoffs', nl: 'Standoffs' }, value: { en: '16mm', nl: '16mm' } },
+      { label: { en: 'Plate Thickness', nl: 'Plaatdikte' }, value: { en: '1.5mm main / 1.0mm top plate', nl: '1.5mm bodem / 1.0mm topplaat' } },
+      { label: { en: 'Camera Fit', nl: 'Camerapasvorm' }, value: { en: '9mm / 10mm lens cameras', nl: '9mm / 10mm lenscamera’s' } },
+    ],
+    configuratorMeta: {
+      role: 'frame',
+      styles: ['open'],
+      propSizes: [1.6],
+      cells: [1],
+      videoIds: ['vw-vid-analog', 'vw-vid-hdzero'],
+      weightG: 14,
+      auwAllowanceG: 20,
+      baseFlightMin: 5,
+    },
+    isPopular: true,
+    isNewArrival: true,
+    addedAt: 1796900000000,
+  },
+  {
+    id: 'vw-frm-toothgrinder',
+    sku: 'VW-FRM-TG',
+    category: 'drone_parts',
+    subcategory: 'frames',
+    condition: 'new',
+    listingType: 'retail',
+    name: {
+      en: 'Toothgrinder',
+      nl: 'Toothgrinder',
+    },
+    shortSpec: {
+      en: 'Up to 51mm/2" props · 2–3S basher · DJI O4 & 9/10mm cam · 20mm standoffs',
+      nl: 'Tot 51mm/2" props · 2–3S basher · DJI O4 & 9/10mm cam · 20mm standoffs',
+    },
+    description: {
+      en: 'Durable 2–3S basher carbon frame for up to 51mm/2" propellers. Equipped with a main plate starting from 2.0mm, 1.5mm top plate, 20mm standoffs, 3×M1.6 and 4×M2 motor mounting, 25.5mm diagonal and 16/20/25.5 straight AIO/stack mounting, plus support for 9mm/10mm cameras and DJI O4.',
+      nl: 'Stevig 2–3S basher carbon frame voor propellers tot 51mm/2". Voorzien van een bodemplaat vanaf 2.0mm, 1.5mm topplaat, 20mm standoffs, 3×M1.6 en 4×M2 motorbevestiging, 25.5mm diagonaal en 16/20/25.5 rechte AIO/stack montage, en geschikt voor 9mm/10mm camera’s en DJI O4.',
+    },
+    price: 36,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    image: '/src/assets/images/frame_tg.jpg',
+    variants: [
+      {
+        id: 'main_20',
+        label: {
+          en: '2.0mm Main / 1.5mm Top + 20mm Standoffs',
+          nl: '2.0mm Bodem / 1.5mm Top + 20mm Standoffs',
+        },
+        priceDelta: 0,
+        skuSuffix: '20MM',
+      },
+      {
+        id: 'main_25',
+        label: {
+          en: '2.5mm Main / 1.5mm Top + 20mm Standoffs',
+          nl: '2.5mm Bodem / 1.5mm Top + 20mm Standoffs',
+        },
+        priceDelta: 4,
+        skuSuffix: '25MM',
+      },
+    ],
+    specs: [
+      { label: { en: 'Max Prop Size', nl: 'Max. Propmaat' }, value: { en: 'Up to 51mm / 2"', nl: 'Tot 51mm / 2"' } },
+      { label: { en: 'Build Class', nl: 'Buildklasse' }, value: { en: '2–3S basher builds', nl: '2–3S basher builds' } },
+      { label: { en: 'Motor Mounting', nl: 'Motorbevestiging' }, value: { en: '3×M1.6 and 4×M2', nl: '3×M1.6 en 4×M2' } },
+      { label: { en: 'Standoffs', nl: 'Standoffs' }, value: { en: '20mm', nl: '20mm' } },
+      { label: { en: 'Main Plate', nl: 'Bodemplaat' }, value: { en: 'Starting from 2.0mm', nl: 'Vanaf 2.0mm' } },
+      { label: { en: 'Top Plate', nl: 'Topplaat' }, value: { en: '1.5mm', nl: '1.5mm' } },
+      { label: { en: 'Camera Fit', nl: 'Camerapasvorm' }, value: { en: '9mm/10mm cameras and DJI O4', nl: '9mm/10mm camera’s en DJI O4' } },
+      { label: { en: 'Diagonal AIO', nl: 'Diagonale AIO' }, value: { en: '25.5mm diagonal AIO mounting', nl: '25.5mm diagonaal AIO-montage' } },
+      { label: { en: 'Straight AIO / Stack', nl: 'Rechte AIO / Stack' }, value: { en: '16 / 20 / 25.5mm straight mounting', nl: '16 / 20 / 25.5mm rechte montage' } },
+    ],
+    configuratorMeta: {
+      role: 'frame',
+      styles: ['open'],
+      propSizes: [2.0],
+      cells: [2, 3],
+      videoIds: ['vw-vid-analog', 'vw-vid-hdzero', 'vw-vid-walksnail', 'vw-vid-o4'],
+      weightG: 26,
+      auwAllowanceG: 48,
+      baseFlightMin: 7,
+    },
+    isPopular: true,
+    isNewArrival: true,
+    addedAt: 1796800000000,
+  },
+  {
+    id: 'vw-frm-toothgrinder-max',
+    sku: 'VW-FRM-TGM',
+    category: 'drone_parts',
+    subcategory: 'frames',
+    condition: 'new',
+    listingType: 'retail',
+    name: {
+      en: 'Toothgrinder Max',
+      nl: 'Toothgrinder Max',
+    },
+    shortSpec: {
+      en: 'Up to 64mm/2.5" props · 2–3S cruiser · Fits Toothgrinder 3D printables',
+      nl: 'Tot 64mm/2.5" props · 2–3S cruiser · Past Toothgrinder 3D-prints',
+    },
+    description: {
+      en: '2–3S cruiser carbon frame supporting up to 64mm/2.5" propellers. Carries the same core specs as the Toothgrinder (3×M1.6 & 4×M2 motors, 20mm standoffs, 2.0mm+ main / 1.5mm top plate, 9mm/10mm & DJI O4 cameras, 25.5mm diagonal & 16/20/25.5 straight AIO/stack) and fits 3D printables from the Toothgrinder.',
+      nl: '2–3S cruiser carbon frame geschikt voor propellers tot 64mm/2.5". Heeft dezelfde specificaties als de Toothgrinder (3×M1.6 & 4×M2 motoren, 20mm standoffs, 2.0mm+ bodem / 1.5mm topplaat, 9mm/10mm & DJI O4 camera’s, 25.5mm diagonaal & 16/20/25.5 rechte AIO/stack) en past de 3D-prints van de Toothgrinder.',
+    },
+    price: 42,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    image: '/src/assets/images/frame_tg_max.jpg',
+    variants: [
+      {
+        id: 'main_20',
+        label: {
+          en: '2.0mm Main / 1.5mm Top + 20mm Standoffs',
+          nl: '2.0mm Bodem / 1.5mm Top + 20mm Standoffs',
+        },
+        priceDelta: 0,
+        skuSuffix: '20MM',
+      },
+      {
+        id: 'main_25',
+        label: {
+          en: '2.5mm Main / 1.5mm Top + 20mm Standoffs',
+          nl: '2.5mm Bodem / 1.5mm Top + 20mm Standoffs',
+        },
+        priceDelta: 4,
+        skuSuffix: '25MM',
+      },
+    ],
+    specs: [
+      { label: { en: 'Max Prop Size', nl: 'Max. Propmaat' }, value: { en: 'Up to 64mm / 2.5"', nl: 'Tot 64mm / 2.5"' } },
+      { label: { en: 'Build Class', nl: 'Buildklasse' }, value: { en: '2–3S cruiser builds', nl: '2–3S cruiser builds' } },
+      { label: { en: 'Core Specs', nl: 'Basisspecificaties' }, value: { en: 'Same specs as the Toothgrinder', nl: 'Zelfde specs als de Toothgrinder' } },
+      { label: { en: '3D Printables', nl: '3D-Prints' }, value: { en: 'Fits 3D printables from the Toothgrinder', nl: 'Past 3D-prints van de Toothgrinder' } },
+      { label: { en: 'Motor Mounting', nl: 'Motorbevestiging' }, value: { en: '3×M1.6 and 4×M2', nl: '3×M1.6 en 4×M2' } },
+      { label: { en: 'Standoffs', nl: 'Standoffs' }, value: { en: '20mm', nl: '20mm' } },
+      { label: { en: 'Main / Top Plate', nl: 'Bodem / Topplaat' }, value: { en: 'From 2.0mm main / 1.5mm top', nl: 'Vanaf 2.0mm bodem / 1.5mm top' } },
+      { label: { en: 'Camera Fit', nl: 'Camerapasvorm' }, value: { en: '9mm/10mm cameras and DJI O4', nl: '9mm/10mm camera’s en DJI O4' } },
+      { label: { en: 'AIO / Stack Mounting', nl: 'AIO / Stack Montage' }, value: { en: '25.5mm diag · 16/20/25.5mm straight', nl: '25.5mm diag · 16/20/25.5mm recht' } },
+    ],
+    configuratorMeta: {
+      role: 'frame',
+      styles: ['open'],
+      propSizes: [2.5],
+      cells: [2, 3],
+      videoIds: ['vw-vid-analog', 'vw-vid-hdzero', 'vw-vid-walksnail', 'vw-vid-o4'],
+      weightG: 31,
+      auwAllowanceG: 65,
+      baseFlightMin: 9,
+    },
+    isPopular: true,
+    isNewArrival: true,
+    addedAt: 1796700000000,
+  },
+  {
+    id: 'vw-frm-twiglet-mini',
+    sku: 'VW-FRM-TWGM',
+    category: 'drone_parts',
+    subcategory: 'frames',
+    condition: 'new',
+    listingType: 'retail',
+    name: {
+      en: 'TWIGLET MINI',
+      nl: 'TWIGLET MINI',
+    },
+    shortSpec: {
+      en: '2" props · 85mm True-X · 26×26mm stack · 5–55° cam · 4.1g',
+      nl: '2 inch · 85 mm True-X · 26×26mm stapel · 5-55° camera · 4,1 g',
+    },
+    description: {
+      en: 'Ultralight 2-inch (85 mm True-X) toothpick carbon frame weighing just 4.1 g. Features 0.6 mm chamfered edges, 26×26 mm stack mounting, dual Φ9 mm (4×2.1 mm) and Φ6.6 mm (3×1.6 mm) motor mounting patterns, and 5–55° camera angle adjustment.',
+      nl: 'Ultralicht 2 inch (85 mm True-X) toothpick carbon frame van slechts 4,1 g. Voorzien van 0,6 mm afschuining, 26×26 mm stapelmontage, Φ9 mm 4×2,1 mm of Φ6,6 3×1,6 mm motormontage en 5-55° camerahoek.',
+    },
+    price: 19,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    image: '/assets/aistudio/image_4d08d935.png',
+    variants: [
+      {
+        id: 'std',
+        label: {
+          en: '2" · 85 mm True-X Frame (4.1 g)',
+          nl: '2 inch · 85 mm True-X Frame (4,1 g)',
+        },
+        priceDelta: 0,
+        skuSuffix: '2IN',
+      },
+    ],
+    specs: [
+      { label: { en: 'Model', nl: 'Model' }, value: { en: 'TWIGLET MINI', nl: 'TWIGLET MINI' } },
+      { label: { en: 'Size', nl: 'Grootte' }, value: { en: '2 inch', nl: '2 inch' } },
+      { label: { en: 'Dimensions', nl: 'Afmetingen' }, value: { en: '85 mm True-X', nl: '85 mm True-X' } },
+      { label: { en: 'Chamfer', nl: 'Afschuining' }, value: { en: '0.6 mm', nl: '0,6 mm' } },
+      { label: { en: 'Stack Mounting', nl: 'Stapelmontage' }, value: { en: '26×26 mm', nl: '26×26mm' } },
+      {
+        label: { en: 'Motor Mounting', nl: 'Motormontage' },
+        value: { en: 'Φ9 mm 4×2.1 mm or Φ6.6 3×1.6 mm', nl: 'Φ9 mm 4×2,1 mm of Φ6,6 3×1,6 mm' },
+      },
+      { label: { en: 'Camera Angle', nl: 'Camerahoek' }, value: { en: '5–55°', nl: '5-55°' } },
+      { label: { en: 'Weight', nl: 'Gewicht' }, value: { en: '4.1 g', nl: '4,1 g' } },
+    ],
+    configuratorMeta: {
+      role: 'frame',
+      styles: ['open'],
+      propSizes: [2.0],
+      cells: [1, 2, 3],
+      videoIds: ['vw-vid-analog', 'vw-vid-hdzero', 'vw-vid-walksnail', 'vw-vid-o4'],
+      weightG: 4,
+      auwAllowanceG: 36,
+      baseFlightMin: 7,
+    },
+    isNewArrival: true,
+    addedAt: 1797250000000,
+  },
+  {
+    id: 'vw-frm-twiglet-25',
+    sku: 'VW-FRM-TWG25',
+    category: 'drone_parts',
+    subcategory: 'frames',
+    condition: 'new',
+    listingType: 'retail',
+    name: {
+      en: 'TWIGLET',
+      nl: 'TWIGLET',
+    },
+    shortSpec: {
+      en: '2.5" props · 100mm True-X · 26×26mm stack · 5–55° cam · 5.3g',
+      nl: '2,5 inch · 100 mm True-X · 26×26mm stapel · 5-55° camera · 5,3 g',
+    },
+    description: {
+      en: 'Ultralight 2.5-inch (100 mm True-X) toothpick carbon frame weighing just 5.3 g. Features 0.6 mm chamfered edges, 26×26 mm stack mounting, dual Φ9 mm (4×2.1 mm) and Φ6.6 mm (3×1.6 mm) motor mounting patterns, and 5–55° camera angle adjustment.',
+      nl: 'Ultralicht 2,5 inch (100 mm True-X) toothpick carbon frame van slechts 5,3 g. Voorzien van 0,6 mm afschuining, 26×26 mm stapelmontage, Φ9 mm 4×2,1 mm of Φ6,6 3×1,6 mm motormontage en 5-55° camerahoek.',
+    },
+    price: 22,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    image: '/assets/aistudio/image_4d08d935.png',
+    variants: [
+      {
+        id: 'std',
+        label: {
+          en: '2.5" · 100 mm True-X Frame (5.3 g)',
+          nl: '2,5 inch · 100 mm True-X Frame (5,3 g)',
+        },
+        priceDelta: 0,
+        skuSuffix: '25IN',
+      },
+    ],
+    specs: [
+      { label: { en: 'Model', nl: 'Model' }, value: { en: 'TWIGLET', nl: 'TWIGLET' } },
+      { label: { en: 'Size', nl: 'Grootte' }, value: { en: '2.5 inch', nl: '2,5 inch' } },
+      { label: { en: 'Dimensions', nl: 'Afmetingen' }, value: { en: '100 mm True-X', nl: '100 mm True-X' } },
+      { label: { en: 'Chamfer', nl: 'Afschuining' }, value: { en: '0.6 mm', nl: '0,6 mm' } },
+      { label: { en: 'Stack Mounting', nl: 'Stapelmontage' }, value: { en: '26×26 mm', nl: '26×26mm' } },
+      {
+        label: { en: 'Motor Mounting', nl: 'Motormontage' },
+        value: { en: 'Φ9 mm 4×2.1 mm or Φ6.6 3×1.6 mm', nl: 'Φ9 mm 4×2,1 mm of Φ6,6 3×1,6 mm' },
+      },
+      { label: { en: 'Camera Angle', nl: 'Camerahoek' }, value: { en: '5–55°', nl: '5-55°' } },
+      { label: { en: 'Weight', nl: 'Gewicht' }, value: { en: '5.3 g', nl: '5,3 g' } },
+    ],
+    configuratorMeta: {
+      role: 'frame',
+      styles: ['open'],
+      propSizes: [2.5],
+      cells: [1, 2, 3],
+      videoIds: ['vw-vid-analog', 'vw-vid-hdzero', 'vw-vid-walksnail', 'vw-vid-o4'],
+      weightG: 5,
+      auwAllowanceG: 48,
+      baseFlightMin: 9,
+    },
+    isNewArrival: true,
+    addedAt: 1797200000000,
+  },
+  {
+    id: 'vw-frm-5in-238',
+    sku: 'VW-FRM-5X238',
+    category: 'drone_parts',
+    subcategory: 'frames',
+    condition: 'new',
+    listingType: 'retail',
+    name: {
+      en: '5" Freestyle 238mm Carbon Frame',
+      nl: '5" Freestyle 238mm Carbon Frame',
+    },
+    shortSpec: {
+      en: '238mm wheelbase · 6mm arms · 3mm plates · 20/30.5mm FC · 187g',
+      nl: '238mm wielbasis · 6mm armen · 3mm platen · 20/30,5mm FC · 187g',
+    },
+    description: {
+      en: 'Heavy-duty 5-inch True-X freestyle carbon airframe with a 238 mm wheelbase and 187 g frame weight. Built with 6 mm thick arms, 3 mm top, middle, and bottom plates, 6 mm aluminum standoffs, dual 20×20 / 30.5×30.5 mm FC mounting, and 20×20 / 25.5×25.5 mm VTX mounting.',
+      nl: 'Stevig 5-inch True-X freestyle carbon frame met een wielbasis van 238 mm en een framegewicht van 187 g. Uitgevoerd met 6 mm dikke armen, 3 mm boven-, midden- en bodemplaat, 6 mm aluminium afstandhouders, 20×20 en 30,5×30,5 mm FC-montage en 20×20 en 25,5×25,5 mm VTX-montage.',
+    },
+    price: 59,
+    stockStatus: 'in_stock',
+    leadTimeDays: 1,
+    image: '/assets/aistudio/image_6038e25f.png',
+    variants: [
+      {
+        id: 'kit_std',
+        label: {
+          en: '5" 238mm Frame Kit (6mm Arms · 187 g)',
+          nl: '5" 238mm Framekit (6mm Armen · 187 g)',
+        },
+        priceDelta: 0,
+        skuSuffix: 'KIT',
+      },
+    ],
+    specs: [
+      { label: { en: 'Wheelbase', nl: 'Wielbasis' }, value: { en: '238 mm', nl: '238 mm' } },
+      { label: { en: 'Arms', nl: 'Armen' }, value: { en: '6 mm', nl: '6 mm' } },
+      { label: { en: 'Top Plate', nl: 'Bovenplaat' }, value: { en: '3 mm', nl: '3 mm' } },
+      { label: { en: 'Bottom Plate', nl: 'Bodemplaat' }, value: { en: '3 mm', nl: '3 mm' } },
+      { label: { en: 'Middle Plate', nl: 'Middenplaat' }, value: { en: '3 mm', nl: '3 mm' } },
+      { label: { en: 'Standoffs', nl: 'Afstandhouders' }, value: { en: '6 mm aluminum', nl: '6 mm aluminium' } },
+      {
+        label: { en: 'FC Mounting', nl: 'FC-montage' },
+        value: { en: '20×20 and 30.5×30.5 mm', nl: '20×20 en 30,5×30,5 mm' },
+      },
+      {
+        label: { en: 'VTX Mounting', nl: 'VTX-montage' },
+        value: { en: '20×20 and 25.5×25.5 mm', nl: '20×20 en 25,5×25,5 mm' },
+      },
+      { label: { en: 'Frame Weight', nl: 'Framegewicht' }, value: { en: '187 g', nl: '187 g' } },
+    ],
+    configuratorMeta: {
+      role: 'frame',
+      styles: ['open'],
+      propSizes: [5.0],
+      cells: [4, 6],
+      videoIds: ['vw-vid-analog', 'vw-vid-hdzero', 'vw-vid-walksnail', 'vw-vid-o4'],
+      weightG: 187,
+      auwAllowanceG: 240,
+      baseFlightMin: 11,
+    },
+    isNewArrival: true,
+    addedAt: 1797300000000,
   },
   // --- Compatible Frames (Placeholders in Shop & Configurator) ---
   ...([
@@ -504,6 +1026,9 @@ export const catalogProducts: Product[] = [
     id,
     sku,
     category: 'drone_parts',
+    subcategory: 'frames',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: nameEn, nl: nameNl },
     shortSpec: { en: `${detEn} · ${weightG}g`, nl: `${detNl} · ${weightG}g` },
     description: {
@@ -568,6 +1093,9 @@ export const catalogProducts: Product[] = [
     id,
     sku,
     category: 'drone_parts',
+    subcategory: 'motors',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: nameEn, nl: nameNl },
     shortSpec: { en: `${detEn} · ${weightG}g`, nl: `${detNl} · ${weightG}g` },
     description: {
@@ -604,6 +1132,9 @@ export const catalogProducts: Product[] = [
     id,
     sku,
     category: 'drone_parts',
+    subcategory: 'propellers',
+    condition: 'new',
+    listingType: 'retail',
     name: { en: nameEn, nl: nameNl },
     shortSpec: { en: `${minPropSize.toFixed(1)}"–${maxPropSize.toFixed(1)}" · ${detEn}`, nl: `${minPropSize.toFixed(1)}"–${maxPropSize.toFixed(1)}" · ${detNl}` },
     description: {
@@ -637,6 +1168,28 @@ export const dronePropSizes = [1.2, 1.6, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0] as const;
 
 export const droneCellCounts = [1, 2, 3, 4, 6] as const;
 
+export const DEFAULT_DRONE_PROP_SIZE_OPTIONS: DronePropSizeOption[] = [
+  { size: 1.2, styles: ['ducted'] },
+  { size: 1.6, styles: ['open', 'ducted'] },
+  { size: 2.0, styles: ['open', 'ducted'] },
+  { size: 2.5, styles: ['open', 'ducted'] },
+  { size: 3.0, styles: ['open', 'ducted'] },
+  { size: 3.5, styles: ['open', 'ducted'] },
+  { size: 4.0, styles: ['open'] },
+  { size: 5.0, styles: ['open'] },
+];
+
+export const DEFAULT_DRONE_CELL_OPTIONS: DroneCellCountOption[] = [
+  { cells: 1, minPropSize: 1.2, maxPropSize: 1.6 },
+  { cells: 2, minPropSize: 1.2, maxPropSize: 2.5 },
+  { cells: 3, minPropSize: 1.6, maxPropSize: 3.0 },
+  { cells: 4, minPropSize: 2.0, maxPropSize: 12 },
+  { cells: 6, minPropSize: 3.5, maxPropSize: 12 },
+];
+
+export const DEFAULT_LIION_SERIES_OPTIONS: number[] = [1, 2, 3, 4, 6, 8, 10, 12];
+export const DEFAULT_LIION_PARALLEL_OPTIONS: number[] = [1, 2, 3, 4];
+
 export function getSupportedPropSizesForStyle(style: 'open' | 'ducted'): number[] {
   return style === 'ducted'
     ? [1.2, 1.6, 2.0, 2.5, 3.0, 3.5]
@@ -651,7 +1204,7 @@ export function getSupportedCellsForPropSize(propSize: number): number[] {
   return [4, 6];
 }
 
-export const droneTuningOptions = [
+export const droneTuningOptions: DroneTuningOption[] = [
   {
     id: 'standard',
     name: { en: 'Workshop Assembly & Bench Test', nl: 'Werkplaats Assemblage & Test' },
@@ -800,34 +1353,72 @@ export const liionLayouts = [
   },
 ];
 
-export const liionConnectors = [
+export const liionConnectors: LiIonConnectorOption[] = [
   {
     id: 'xt30',
-    name: 'XT30U (14 AWG)',
+    name: 'XT30U',
     maxRecommendedAmps: 30,
-    price: 4,
+    price: 2,
   },
   {
     id: 'xt60',
-    name: 'Amass XT60H (12 AWG)',
+    name: 'Amass XT60H',
     maxRecommendedAmps: 65,
-    price: 6,
+    price: 3,
   },
   {
     id: 'xt90s',
-    name: 'XT90-S Anti-Spark (10 AWG)',
+    name: 'XT90-S Anti-Spark',
     maxRecommendedAmps: 110,
-    price: 11,
+    price: 7,
   },
   {
     id: 'anderson',
     name: 'Anderson Powerpole 45A',
     maxRecommendedAmps: 45,
+    price: 6,
+  },
+];
+
+export const liionWireGauges: LiIonWireGaugeOption[] = [
+  {
+    id: '16awg',
+    name: '16 AWG Silicone',
+    awg: 16,
+    maxRecommendedAmps: 28,
+    price: 2,
+  },
+  {
+    id: '14awg',
+    name: '14 AWG Silicone',
+    awg: 14,
+    maxRecommendedAmps: 45,
+    price: 3,
+  },
+  {
+    id: '12awg',
+    name: '12 AWG Silicone',
+    awg: 12,
+    maxRecommendedAmps: 65,
+    price: 4,
+  },
+  {
+    id: '10awg',
+    name: '10 AWG Silicone',
+    awg: 10,
+    maxRecommendedAmps: 95,
+    price: 6,
+  },
+  {
+    id: '8awg',
+    name: '8 AWG Silicone',
+    awg: 8,
+    maxRecommendedAmps: 135,
     price: 9,
   },
 ];
 
-export const liionBmsOptions = [
+export const liionBmsOptions: LiIonBmsOption[] = [
   {
     id: 'raw_fpv',
     name: { en: 'Raw High-Drain (No BMS)', nl: 'Direct Hoogvermogen (Zonder BMS)' },
@@ -843,3 +1434,4 @@ export const liionBmsOptions = [
     weightG: 42,
   },
 ];
+

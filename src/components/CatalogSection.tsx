@@ -1,8 +1,34 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, SlidersHorizontal, Check, Plus, X } from 'lucide-react';
 import { Dictionary } from '../i18n';
-import { DronePartRole, DronePropStyle, Locale, Product, ProductCategory } from '../types';
+import {
+  AvailabilityStatusOption,
+  CategoryOption,
+  DronePartRole,
+  DronePropStyle,
+  Locale,
+  Product,
+  ProductCategory,
+  ProductCondition,
+  ProductListingType,
+  ShopPreset,
+  ShopSortOption,
+} from '../types';
 import { droneCellCounts, dronePropSizes } from '../data/catalog';
+import {
+  PRODUCT_CONDITIONS,
+  PRODUCT_LISTING_TYPES,
+  formatUnifiedProductStatus,
+  getCategoryLabel,
+  getConditionLabelForType,
+  getListingTypeBadgeClass,
+  getStatusOption,
+  getStatusTextClass,
+  getSubcategoryLabel,
+  getUnifiedStatusBadgeClass,
+  resolveProductCondition,
+  resolveProductListingType,
+} from '../data/taxonomy';
 import { ProductMedia } from './ProductMedia';
 import { EditableText } from './EditableText';
 
@@ -10,13 +36,16 @@ interface CatalogSectionProps {
   locale: Locale;
   t: Dictionary;
   products: Product[];
+  categories: CategoryOption[];
+  availabilityStatuses: AvailabilityStatusOption[];
+  shopPreset?: ShopPreset;
   onSelectProduct: (product: Product) => void;
   onQuickAdd: (product: Product) => void;
 }
 
 type FilterOption = 'all' | ProductCategory;
-type SortOption = 'featured' | 'price_asc' | 'price_desc';
-type StockFilter = 'all' | 'in_stock' | 'built_to_order';
+type SortOption = ShopSortOption;
+type StockFilter = 'all' | string;
 type PriceTier = 'all' | 'under_50' | '50_150' | 'over_150';
 type DiyGroup = 'all' | 'electronics' | 'bench';
 
@@ -96,15 +125,27 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   locale,
   t,
   products,
+  categories,
+  availabilityStatuses,
+  shopPreset,
   onSelectProduct,
   onQuickAdd,
 }) => {
-  const [activeCategory, setActiveCategory] = useState<FilterOption>('all');
+  const [activeCategory, setActiveCategory] = useState<FilterOption>(
+    shopPreset?.category ?? 'all'
+  );
+  const [subcategoryFilter, setSubcategoryFilter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortOption>('featured');
+  const [sortBy, setSortBy] = useState<SortOption>(shopPreset?.sortBy ?? 'featured');
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
 
   // Contextual sub-filters
+  const [listingTypeFilter, setListingTypeFilter] = useState<'all' | ProductListingType>(
+    shopPreset?.listingType ?? 'all'
+  );
+  const [conditionFilter, setConditionFilter] = useState<'all' | ProductCondition>(
+    shopPreset?.condition ?? 'all'
+  );
   const [stockFilter, setStockFilter] = useState<StockFilter>('all');
   const [priceFilter, setPriceFilter] = useState<PriceTier>('all');
 
@@ -122,6 +163,9 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   const [diyGroupFilter, setDiyGroupFilter] = useState<DiyGroup>('all');
 
   const clearSubFilters = () => {
+    setSubcategoryFilter(null);
+    setListingTypeFilter('all');
+    setConditionFilter('all');
     setStockFilter('all');
     setPriceFilter('all');
     setPartRoleFilter('all');
@@ -135,10 +179,40 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
     setDiyGroupFilter('all');
   };
 
+  useEffect(() => {
+    if (!shopPreset) return;
+    setActiveCategory(shopPreset.category ?? 'all');
+    setSearchQuery('');
+    setSortBy(shopPreset.sortBy ?? 'featured');
+    setSubcategoryFilter(null);
+    setListingTypeFilter(shopPreset.listingType ?? 'all');
+    setConditionFilter(shopPreset.condition ?? 'all');
+    setStockFilter('all');
+    setPriceFilter('all');
+    setPartRoleFilter('all');
+    setPropStyleFilter('all');
+    setPropSizeFilter(null);
+    setCellFilter(null);
+    setDroneStyleFilter('all');
+    setDroneSizeFilter(null);
+    setPackFormatFilter('all');
+    setPackSeriesFilter(null);
+    setDiyGroupFilter('all');
+  }, [shopPreset]);
+
   const handleCategoryChange = (nextCategory: FilterOption) => {
     setActiveCategory(nextCategory);
     clearSubFilters();
   };
+
+  // Counts across all catalog items for the 3-channel supply guide
+  const listingTypeCounts = useMemo(() => {
+    const counts: Record<ProductListingType, number> = { retail: 0, resale: 0, custom: 0 };
+    for (const p of products) {
+      counts[resolveProductListingType(p)] += 1;
+    }
+    return counts;
+  }, [products]);
 
   // Base products for the active category + search query
   const categorySearchProducts = useMemo(() => {
@@ -147,13 +221,63 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
       const catMatch = activeCategory === 'all' || p.category === activeCategory;
       if (!catMatch) return false;
       if (!q) return true;
+      const catLabel = getCategoryLabel(categories, p.category, locale).toLowerCase();
+      const subLabel = (getSubcategoryLabel(categories, p.category, p.subcategory, locale) ?? '').toLowerCase();
+      const cond = resolveProductCondition(p);
+      const lType = resolveProductListingType(p);
+      const condLabel = getConditionLabelForType(lType, cond, t.catalog).toLowerCase();
+      const typeLabel = t.catalog.listingTypes[lType].toLowerCase();
       return (
         p.name[locale].toLowerCase().includes(q) ||
         p.shortSpec[locale].toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q)
+        p.sku.toLowerCase().includes(q) ||
+        catLabel.includes(q) ||
+        subLabel.includes(q) ||
+        condLabel.includes(q) ||
+        typeLabel.includes(q)
       );
     });
-  }, [products, activeCategory, searchQuery, locale]);
+  }, [products, activeCategory, searchQuery, locale, categories, t]);
+
+  // Subcategory contextual filter for the active category
+  const subcategoryContext = useMemo(() => {
+    if (activeCategory === 'all') {
+      return {
+        availableSubcategories: [] as Array<{ id: string; label: string }>,
+        effectiveSubcategory: null as string | null,
+      };
+    }
+    const presentSubs = new Set(
+      categorySearchProducts
+        .map((p) => p.subcategory)
+        .filter((s): s is string => Boolean(s))
+    );
+    const activeCatObj = categories.find((c) => c.id === activeCategory);
+    const ordered: Array<{ id: string; label: string }> = [];
+    const seen = new Set<string>();
+    for (const sub of activeCatObj?.subcategories ?? []) {
+      if (presentSubs.has(sub.id)) {
+        ordered.push({ id: sub.id, label: sub.label[locale] || sub.label.en });
+        seen.add(sub.id);
+      }
+    }
+    for (const subId of presentSubs) {
+      if (!seen.has(subId)) {
+        ordered.push({ id: subId, label: subId });
+      }
+    }
+    const showGroup =
+      ordered.length > 1 ||
+      (ordered.length === 1 && categorySearchProducts.some((p) => !p.subcategory));
+    const availableSubcategories = showGroup ? ordered : [];
+    const effectiveSubcategory =
+      availableSubcategories.length > 0 &&
+      subcategoryFilter !== null &&
+      availableSubcategories.some((s) => s.id === subcategoryFilter)
+        ? subcategoryFilter
+        : null;
+    return { availableSubcategories, effectiveSubcategory };
+  }, [activeCategory, categorySearchProducts, categories, locale, subcategoryFilter]);
 
   // Progressive contextual options for Drone Parts
   const dronePartFilterContext = useMemo(() => {
@@ -406,6 +530,12 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   // Apply category-specific sub-filters first so Availability & Price reflect the active subset
   const domainFilteredProducts = useMemo(() => {
     return categorySearchProducts.filter((p) => {
+      if (
+        subcategoryContext.effectiveSubcategory !== null &&
+        p.subcategory !== subcategoryContext.effectiveSubcategory
+      ) {
+        return false;
+      }
       if (activeCategory === 'drone_parts') {
         const meta = p.configuratorMeta;
         if (
@@ -468,23 +598,71 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
       }
       return true;
     });
-  }, [activeCategory, categorySearchProducts, dronePartFilterContext, categorySpecificContext]);
+  }, [
+    activeCategory,
+    categorySearchProducts,
+    subcategoryContext.effectiveSubcategory,
+    dronePartFilterContext,
+    categorySpecificContext,
+  ]);
 
-  // Shared contextual options (Availability & Price Tier) derived from `domainFilteredProducts`
+  // Shared contextual options (Listing Type, Condition, Availability & Price Tier) derived from `domainFilteredProducts`
   const sharedFilterContext = useMemo(() => {
-    const stockSet = new Set(domainFilteredProducts.map((p) => p.stockStatus));
-    const availableStocks: Array<'in_stock' | 'built_to_order'> = (
-      ['in_stock', 'built_to_order'] as const
-    ).filter((s) => stockSet.has(s));
+    const typeSet = new Set(domainFilteredProducts.map((p) => resolveProductListingType(p)));
+    const availableListingTypes = PRODUCT_LISTING_TYPES.filter((lt) => typeSet.has(lt));
+    const effectiveListingType =
+      listingTypeFilter !== 'all' &&
+      (availableListingTypes.includes(listingTypeFilter) || availableListingTypes.length === 0)
+        ? listingTypeFilter
+        : 'all';
+
+    const afterListingType =
+      effectiveListingType === 'all'
+        ? domainFilteredProducts
+        : domainFilteredProducts.filter((p) => resolveProductListingType(p) === effectiveListingType);
+
+    const condSet = new Set(afterListingType.map((p) => resolveProductCondition(p)));
+    const availableConditions =
+      condSet.size > 1
+        ? PRODUCT_CONDITIONS.filter((c) => condSet.has(c))
+        : [];
+    const effectiveCondition =
+      availableConditions.length > 1 &&
+      conditionFilter !== 'all' &&
+      availableConditions.includes(conditionFilter)
+        ? conditionFilter
+        : 'all';
+
+    const afterCondition =
+      effectiveCondition === 'all'
+        ? afterListingType
+        : afterListingType.filter((p) => resolveProductCondition(p) === effectiveCondition);
+
+    const stockSet = new Set(afterCondition.map((p) => p.stockStatus));
+    const availableStocks: AvailabilityStatusOption[] = [];
+    const seenStatusIds = new Set<string>();
+    for (const st of availabilityStatuses) {
+      if (stockSet.has(st.id)) {
+        availableStocks.push(st);
+        seenStatusIds.add(st.id);
+      }
+    }
+    for (const stId of stockSet) {
+      if (!seenStatusIds.has(stId)) {
+        availableStocks.push(getStatusOption(availabilityStatuses, stId));
+      }
+    }
     const effectiveStock =
-      availableStocks.length > 1 && stockFilter !== 'all' && availableStocks.includes(stockFilter)
+      availableStocks.length > 1 &&
+      stockFilter !== 'all' &&
+      availableStocks.some((s) => s.id === stockFilter)
         ? stockFilter
         : 'all';
 
     const afterStock =
       effectiveStock === 'all'
-        ? domainFilteredProducts
-        : domainFilteredProducts.filter((p) => p.stockStatus === effectiveStock);
+        ? afterCondition
+        : afterCondition.filter((p) => p.stockStatus === effectiveStock);
 
     const tierSet = new Set(afterStock.map((p) => getPriceTier(p.price)));
     const availableTiers: Array<Exclude<PriceTier, 'all'>> = (
@@ -496,15 +674,38 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
         : 'all';
 
     return {
+      availableListingTypes,
+      effectiveListingType,
+      availableConditions,
+      effectiveCondition,
       availableStocks,
       effectiveStock,
       availableTiers,
       effectivePrice,
     };
-  }, [domainFilteredProducts, stockFilter, priceFilter]);
+  }, [
+    domainFilteredProducts,
+    availabilityStatuses,
+    listingTypeFilter,
+    conditionFilter,
+    stockFilter,
+    priceFilter,
+  ]);
 
   const filteredProducts = useMemo(() => {
     const list = domainFilteredProducts.filter((p) => {
+      if (
+        sharedFilterContext.effectiveListingType !== 'all' &&
+        resolveProductListingType(p) !== sharedFilterContext.effectiveListingType
+      ) {
+        return false;
+      }
+      if (
+        sharedFilterContext.effectiveCondition !== 'all' &&
+        resolveProductCondition(p) !== sharedFilterContext.effectiveCondition
+      ) {
+        return false;
+      }
       if (
         sharedFilterContext.effectiveStock !== 'all' &&
         p.stockStatus !== sharedFilterContext.effectiveStock
@@ -520,6 +721,25 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
       return true;
     });
 
+    if (sortBy === 'popular') {
+      return [...list].sort((a, b) => {
+        const aPop = a.isPopular ? 1 : 0;
+        const bPop = b.isPopular ? 1 : 0;
+        if (bPop !== aPop) return bPop - aPop;
+        const aInStock = a.stockStatus !== 'out_of_stock' ? 1 : 0;
+        const bInStock = b.stockStatus !== 'out_of_stock' ? 1 : 0;
+        if (bInStock !== aInStock) return bInStock - aInStock;
+        return 0;
+      });
+    }
+    if (sortBy === 'newest') {
+      return [...list].sort((a, b) => {
+        const aFlag = a.isNewArrival ? 1 : 0;
+        const bFlag = b.isNewArrival ? 1 : 0;
+        if (bFlag !== aFlag) return bFlag - aFlag;
+        return (b.addedAt ?? 0) - (a.addedAt ?? 0);
+      });
+    }
     if (sortBy === 'price_asc') {
       return [...list].sort((a, b) => a.price - b.price);
     }
@@ -530,6 +750,9 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   }, [domainFilteredProducts, sharedFilterContext, sortBy]);
 
   const hasActiveSubFilters =
+    subcategoryContext.effectiveSubcategory !== null ||
+    sharedFilterContext.effectiveListingType !== 'all' ||
+    sharedFilterContext.effectiveCondition !== 'all' ||
     sharedFilterContext.effectiveStock !== 'all' ||
     sharedFilterContext.effectivePrice !== 'all' ||
     dronePartFilterContext.effectiveRole !== 'all' ||
@@ -543,6 +766,9 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
     categorySpecificContext.effectiveDiyGroup !== 'all';
 
   const hasAnyContextualFilterGroup =
+    subcategoryContext.availableSubcategories.length > 0 ||
+    sharedFilterContext.availableListingTypes.length > 1 ||
+    sharedFilterContext.availableConditions.length > 1 ||
     dronePartFilterContext.availableRoles.length > 1 ||
     dronePartFilterContext.availableStyles.length > 1 ||
     dronePartFilterContext.availableSizes.length > 1 ||
@@ -557,6 +783,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
 
   const handleQuickAdd = (e: React.MouseEvent, product: Product) => {
     e.stopPropagation();
+    if (product.stockStatus === 'out_of_stock') return;
     onQuickAdd(product);
     setJustAddedId(product.id);
     window.setTimeout(() => {
@@ -564,12 +791,21 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
     }, 1200);
   };
 
+  const visibleCategories = useMemo(() => {
+    return categories.filter(
+      (c) =>
+        !c.builtIn ||
+        c.id !== '3d_prints' ||
+        products.some((p) => p.category === '3d_prints')
+    );
+  }, [categories, products]);
+
   const filterButtons: Array<{ key: FilterOption; label: string }> = [
     { key: 'all', label: t.catalog.filters.all },
-    { key: 'fpv_drones', label: t.catalog.filters.fpv_drones },
-    { key: 'liion_packs', label: t.catalog.filters.liion_packs },
-    { key: 'drone_parts', label: t.catalog.filters.drone_parts },
-    { key: 'diy_electronics', label: t.catalog.filters.diy_electronics },
+    ...visibleCategories.map((c) => ({
+      key: c.id,
+      label: c.label[locale] || c.label.en,
+    })),
   ];
 
   const chipIdle =
@@ -580,7 +816,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   return (
     <section className="py-12 md:py-16">
       <div className="max-w-[1200px] mx-auto px-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
           <div className="max-w-2xl">
             <EditableText
               as="h1"
@@ -595,6 +831,78 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
               value={t.catalog.sectionSubtitle}
               className="mt-3 text-[15px] leading-relaxed text-[#4B4E54] dark:text-[#A4A8B0]"
             />
+          </div>
+        </div>
+
+        {/* 3-Channel Hardware Origin Strip (Retail vs Resale vs Custom) */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737780] dark:text-[#8E939D]">
+              {t.catalog.channelGuide.title}
+            </span>
+            {listingTypeFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setListingTypeFilter('all')}
+                className="text-xs font-medium text-[#D94E1F] hover:underline cursor-pointer"
+              >
+                {t.catalog.channelGuide.allAction}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(
+              [
+                {
+                  type: 'retail' as ProductListingType,
+                  title: t.catalog.channelGuide.retailTitle,
+                  desc: t.catalog.channelGuide.retailDesc,
+                },
+                {
+                  type: 'resale' as ProductListingType,
+                  title: t.catalog.channelGuide.resaleTitle,
+                  desc: t.catalog.channelGuide.resaleDesc,
+                },
+                {
+                  type: 'custom' as ProductListingType,
+                  title: t.catalog.channelGuide.customTitle,
+                  desc: t.catalog.channelGuide.customDesc,
+                },
+              ]
+            ).map((ch) => {
+              const active = listingTypeFilter === ch.type;
+              return (
+                <button
+                  key={ch.type}
+                  type="button"
+                  onClick={() =>
+                    setListingTypeFilter((curr) => (curr === ch.type ? 'all' : ch.type))
+                  }
+                  className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#D94E1F] ring-1 ring-[#D94E1F] bg-[#FFFDFB] dark:bg-[#241A17]'
+                      : 'border-[#D8D8D2] dark:border-[#2B2F36] bg-[#FFFFFF] dark:bg-[#181A1D] hover:border-[#9CA0A8] dark:hover:border-[#6B7280]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-block px-2 py-0.5 text-[11px] font-medium rounded border ${getListingTypeBadgeClass(ch.type)}`}
+                    >
+                      {t.catalog.listingTypes[ch.type]}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#737780] dark:text-[#8E939D] tabular-nums">
+                      {listingTypeCounts[ch.type]}
+                    </span>
+                  </div>
+                  <div className="mt-2 text-xs font-semibold text-[#111214] dark:text-[#F2F3F5]">
+                    {ch.title}
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#4B4E54] dark:text-[#A4A8B0] leading-snug">
+                    {ch.desc}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -650,6 +958,8 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                 className="text-xs font-medium text-[#111214] dark:text-[#F2F3F5] bg-transparent dark:bg-[#181A1D] focus:outline-none cursor-pointer"
               >
                 <option value="featured">{t.catalog.sortOptions.featured}</option>
+                <option value="popular">{t.catalog.sortOptions.popular}</option>
+                <option value="newest">{t.catalog.sortOptions.newest}</option>
                 <option value="price_asc">{t.catalog.sortOptions.priceAsc}</option>
                 <option value="price_desc">{t.catalog.sortOptions.priceDesc}</option>
               </select>
@@ -661,6 +971,38 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
         {hasAnyContextualFilterGroup && (
           <div className="py-4 border-b border-[#ECECE8] dark:border-[#24272D] flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+              {/* Subcategories for active category */}
+              {subcategoryContext.availableSubcategories.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737780] dark:text-[#8E939D] mr-1">
+                    {t.catalog.subFilters.subcategoryLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSubcategoryFilter(null)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                      subcategoryContext.effectiveSubcategory === null ? chipActive : chipIdle
+                    }`}
+                  >
+                    {t.catalog.subFilters.allOption}
+                  </button>
+                  {subcategoryContext.availableSubcategories.map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() =>
+                        setSubcategoryFilter((curr) => (curr === sub.id ? null : sub.id))
+                      }
+                      className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                        subcategoryContext.effectiveSubcategory === sub.id ? chipActive : chipIdle
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/* Drone Parts: Part Type */}
               {activeCategory === 'drone_parts' && dronePartFilterContext.availableRoles.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -975,7 +1317,71 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                   </div>
                 )}
 
-              {/* Shared: Availability — only shown when both statuses exist in current selection */}
+              {/* Shared: Supply Type (Retail / Resale / Custom) */}
+              {sharedFilterContext.availableListingTypes.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737780] dark:text-[#8E939D] mr-1">
+                    {t.catalog.listingTypes.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setListingTypeFilter('all')}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                      sharedFilterContext.effectiveListingType === 'all' ? chipActive : chipIdle
+                    }`}
+                  >
+                    {t.catalog.subFilters.allOption}
+                  </button>
+                  {sharedFilterContext.availableListingTypes.map((lt) => (
+                    <button
+                      key={lt}
+                      type="button"
+                      onClick={() =>
+                        setListingTypeFilter((curr) => (curr === lt ? 'all' : lt))
+                      }
+                      className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                        sharedFilterContext.effectiveListingType === lt ? chipActive : chipIdle
+                      }`}
+                    >
+                      {t.catalog.listingTypes[lt]}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Contextual sub-filter: Opened/Used when browsing Resale */}
+              {sharedFilterContext.availableConditions.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737780] dark:text-[#8E939D] mr-1">
+                    {t.catalog.conditions.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setConditionFilter('all')}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                      sharedFilterContext.effectiveCondition === 'all' ? chipActive : chipIdle
+                    }`}
+                  >
+                    {t.catalog.subFilters.allOption}
+                  </button>
+                  {sharedFilterContext.availableConditions.map((cond) => (
+                    <button
+                      key={cond}
+                      type="button"
+                      onClick={() =>
+                        setConditionFilter((curr) => (curr === cond ? 'all' : cond))
+                      }
+                      className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                        sharedFilterContext.effectiveCondition === cond ? chipActive : chipIdle
+                      }`}
+                    >
+                      {t.catalog.conditions[cond]}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Shared: Availability — dynamically derived from current selection */}
               {sharedFilterContext.availableStocks.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737780] dark:text-[#8E939D] mr-1">
@@ -992,14 +1398,16 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                   </button>
                   {sharedFilterContext.availableStocks.map((st) => (
                     <button
-                      key={st}
+                      key={st.id}
                       type="button"
-                      onClick={() => setStockFilter((curr) => (curr === st ? 'all' : st))}
+                      onClick={() =>
+                        setStockFilter((curr) => (curr === st.id ? 'all' : st.id))
+                      }
                       className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
-                        sharedFilterContext.effectiveStock === st ? chipActive : chipIdle
+                        sharedFilterContext.effectiveStock === st.id ? chipActive : chipIdle
                       }`}
                     >
-                      {st === 'in_stock' ? t.catalog.inStock : t.catalog.builtToOrder}
+                      {st.label[locale] || st.label.en}
                     </button>
                   ))}
                 </div>
@@ -1077,6 +1485,16 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 mt-8">
             {filteredProducts.map((product) => {
               const isAdded = justAddedId === product.id;
+              const statusOpt = getStatusOption(availabilityStatuses, product.stockStatus);
+              const subLabel = getSubcategoryLabel(
+                categories,
+                product.category,
+                product.subcategory,
+                locale
+              );
+              const condition = resolveProductCondition(product);
+              const listingType = resolveProductListingType(product);
+              const isOutOfStock = product.stockStatus === 'out_of_stock';
               return (
                 <article
                   key={product.id}
@@ -1089,19 +1507,25 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
 
                   <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                     <div>
-                      <div className="flex items-center gap-2 text-xs text-[#4B4E54] dark:text-[#A4A8B0]">
-                        <span>{t.catalog.categoryNames[product.category]}</span>
-                        <span aria-hidden="true">·</span>
+                      <div className="flex flex-wrap items-center gap-1.5 mb-2">
                         <span
-                          className={
-                            product.stockStatus === 'in_stock'
-                              ? 'text-[#15803D] dark:text-[#4ADE80] font-medium'
-                              : 'text-[#B45309] dark:text-[#FBBF24] font-medium'
-                          }
+                          className={`inline-block px-2 py-0.5 text-[11px] font-medium rounded border ${getUnifiedStatusBadgeClass(listingType, condition)}`}
                         >
-                          {product.stockStatus === 'in_stock'
-                            ? t.catalog.inStock
-                            : t.catalog.builtToOrder}
+                          {formatUnifiedProductStatus(listingType, condition, t.catalog)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#4B4E54] dark:text-[#A4A8B0]">
+                        <span>{getCategoryLabel(categories, product.category, locale)}</span>
+                        {subLabel && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{subLabel}</span>
+                          </>
+                        )}
+                        <span aria-hidden="true">·</span>
+                        <span className={getStatusTextClass(statusOpt.tone)}>
+                          {statusOpt.label[locale] || statusOpt.label.en}
                         </span>
                       </div>
 
@@ -1139,14 +1563,19 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                         </button>
                         <button
                           type="button"
+                          disabled={isOutOfStock}
                           onClick={(e) => handleQuickAdd(e, product)}
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94E1F] ${
-                            isAdded
-                              ? 'bg-[#15803D] text-[#FFFFFF]'
-                              : 'bg-[#111214] dark:bg-[#2A2E35] text-[#FFFFFF] hover:bg-[#D94E1F] dark:hover:bg-[#D94E1F]'
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                            isOutOfStock
+                              ? 'bg-[#ECECE8] dark:bg-[#26282C] text-[#737780] dark:text-[#7E838C] cursor-not-allowed'
+                              : isAdded
+                                ? 'bg-[#15803D] text-[#FFFFFF] cursor-pointer'
+                                : 'bg-[#111214] dark:bg-[#2A2E35] text-[#FFFFFF] hover:bg-[#D94E1F] dark:hover:bg-[#D94E1F] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94E1F]'
                           }`}
                         >
-                          {isAdded ? (
+                          {isOutOfStock ? (
+                            <span>{t.catalog.outOfStock}</span>
+                          ) : isAdded ? (
                             <>
                               <Check className="w-3.5 h-3.5" />
                               <span>{t.catalog.addedFeedback}</span>

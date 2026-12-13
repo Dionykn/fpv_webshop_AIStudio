@@ -17,8 +17,8 @@ export const UNIT_MULTIPLIERS: Record<UnitScale, number> = {
   m: 1000,
 };
 
-export type PrintMaterialId = 'petg' | 'pla_plus' | 'tpu_95a';
-export type LayerHeightMm = 0.12 | 0.16 | 0.2 | 0.28;
+export type PrintMaterialId = string;
+export type LayerHeightMm = number;
 export type InfillPattern = 'gyroid' | 'grid' | 'cubic';
 export type SupportMode = 'auto_tree' | 'build_plate' | 'none';
 
@@ -551,9 +551,13 @@ export function calculatePrintQuote(
   metrics: ModelGeometryMetrics,
   params: PrintParameters,
   quantity: number,
-  locale: Locale
+  locale: Locale,
+  materialSpec?: PrintMaterialSpec
 ): PrintQuoteResult {
-  const mat = PRINT_MATERIALS.find((m) => m.id === params.materialId) ?? PRINT_MATERIALS[0];
+  const mat =
+    materialSpec ??
+    PRINT_MATERIALS.find((m) => m.id === params.materialId) ??
+    PRINT_MATERIALS[0];
 
   // Shell volume estimation: surface area * wall thickness (walls * 0.42 mm nozzle line)
   const wallThicknessCm = (params.wallLoops * 0.42) / 10;
